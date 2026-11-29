@@ -636,6 +636,17 @@
     @media (min-width: 640px) { #practiceGuideBtn { top: calc(20px + 88px * var(--ui-scale)); } }
     #touchToggle { bottom: calc(18px + 92px * var(--ui-scale) + 28px); }
     @media (min-width: 640px) { #touchToggle { bottom: calc(18px + 92px * var(--ui-scale) + 36px); } }
+    /* 맵 하이라이트 구간: 시네마틱 레터박스 + 자막 (주행 중 HUD 아래) */
+    #hlCine { position: fixed; inset: 0; pointer-events: none; z-index: 5; --hl: 0; }
+    #hlCine .hl-bar { position: absolute; left: 0; right: 0; height: 8.5vh; }
+    #hlCine .hl-bar.top { top: 0; transform: translateY(calc((var(--hl) - 1) * 100%)); background: linear-gradient(180deg, rgba(18,8,26,.86), rgba(18,8,26,.62)); }
+    #hlCine .hl-bar.bot { bottom: 0; transform: translateY(calc((1 - var(--hl)) * 100%)); background: linear-gradient(0deg, rgba(18,8,26,.86), rgba(18,8,26,.62)); }
+    #hlCine .hl-cap { position: absolute; left: 50%; bottom: 0; height: 8.5vh; display: flex; align-items: center; gap: .6em; white-space: nowrap;
+      transform: translate(-50%, calc((1 - var(--hl)) * 60%)); opacity: calc(var(--hl) * 1.6 - .6); font-family: "Chakra Petch", "Noto Sans KR", sans-serif; color: #ffe3c2; }
+    #hlCine .hl-cap b { font-weight: 700; letter-spacing: .32em; font-size: clamp(11px, 1.5vw, 16px); background: linear-gradient(90deg, #ffd36b, #ff8a8a, #c9a0ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    #hlCine .hl-cap i { font-style: normal; font-size: clamp(11px, 1.3vw, 14px); opacity: .85; }
+    #hlCine .hl-cap .hl-ln { width: clamp(18px, 4vw, 56px); height: 1px; background: linear-gradient(90deg, transparent, #ffc89a); }
+    #hlCine .hl-cap .hl-ln.r { transform: scaleX(-1); }
   </style>
 </head>
 <body class="in-menu">
@@ -4951,6 +4962,90 @@
           }
         }
 
+        // ---- 하이라이트 구간 (마지막 코너 ~ 결승 직선) 꾸미기 ------------------------------
+        // 1) 'SUNSET POINT' 빛 아치 3개: 도로 위를 가로지르는 반원 아치 + 알록달록 전구
+        {
+          const archM = lam(0xfff4ea), archPal = [C(1, 0.55, 0.6), C(1, 0.85, 0.45), C(0.5, 0.95, 0.9), C(0.85, 0.65, 1)];
+          [0.935, 0.95, 0.965].forEach((ta, k) => {
+            const s = S[Math.round(ta * n) % n], R = SB.wo + 1.1, g = new THREE.Group();
+            g.position.set(s.x, 0, s.z); g.rotation.y = Math.atan2(-s.nz, s.nx); root.add(g);
+            const arc = new THREE.Mesh(new THREE.TorusGeometry(R, 0.32, 8, 48, Math.PI), archM); arc.castShadow = true; g.add(arc);
+            const arc2 = new THREE.Mesh(new THREE.TorusGeometry(R - 1.1, 0.16, 6, 48, Math.PI), archM); g.add(arc2);
+            [-1, 1].forEach((sd) => { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 1.2, 10), lam(0xff8a6b)); f.position.set(sd * R, 0.6, 0); g.add(f); });
+            const NB = 44; for (let q = 0; q <= NB; q++) { const a = q / NB * Math.PI, c = archPal[(q + k) % 4], v = new THREE.Vector3(Math.cos(a) * (R - 0.55), Math.sin(a) * (R - 0.55), 0.35).applyMatrix4(new THREE.Matrix4().makeRotationY(g.rotation.y));
+              addGlow(s.x + v.x, v.y, s.z + v.z, c); const v2 = new THREE.Vector3(Math.cos(a) * (R - 0.55), Math.sin(a) * (R - 0.55), -0.35).applyMatrix4(new THREE.Matrix4().makeRotationY(g.rotation.y)); addGlow(s.x + v2.x, v2.y, s.z + v2.z, c); }
+            if (k === 0) {
+              const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 192; const c = cv.getContext('2d');
+              const draw = () => { const gr = c.createLinearGradient(0, 0, 1024, 0); gr.addColorStop(0, '#ff7a59'); gr.addColorStop(0.5, '#c9487a'); gr.addColorStop(1, '#6a2a8e'); c.fillStyle = gr; c.fillRect(0, 0, 1024, 192);
+                c.strokeStyle = '#ffe3c2'; c.lineWidth = 8; c.strokeRect(10, 10, 1004, 172);
+                c.fillStyle = '#ffd36b'; c.beginPath(); c.arc(120, 118, 46, Math.PI, 0); c.fill(); c.fillRect(64, 118, 112, 6); c.fillRect(80, 132, 80, 5); c.fillRect(96, 144, 48, 4);
+                c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff6ee'; c.font = '700 84px "Chakra Petch", "Noto Sans KR", sans-serif'; c.fillText('SUNSET POINT', 560, 78);
+                c.fillStyle = '#ffe3c2'; c.font = '700 40px "Noto Sans KR", sans-serif'; c.fillText('노을 하이라이트 · 결승까지 마지막 직선!', 560, 146); tex.needsUpdate = true; };
+              const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4; draw();
+              if (document.fonts && document.fonts.load) document.fonts.load('700 80px "Chakra Petch"').then(draw).catch(() => {});
+              const sign = new THREE.Mesh(new THREE.PlaneGeometry(17, 3.2), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); sign.position.set(0, R - 2.7, 0.3); g.add(sign); // 그룹 +Z = 다가오는 카트 쪽 → 정면이 바로 보임
+              [-1, 1].forEach((sd) => { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 4), lam(0x3a3340)); ch.position.set(sd * 7.5, R - 0.45, 0); g.add(ch); });
+            }
+          });
+        }
+        // 2) 풍등: 해변과 바닷가에서 천천히 하늘로 떠오르는 따뜻한 등불
+        const lanterns = [], LN = 80;
+        const lanGeo = new THREE.CylinderGeometry(1.0, 0.7, 2.0, 8), lanMesh = new THREE.InstancedMesh(lanGeo, basic(0xffb866, { fog: false }), LN);
+        const lanPos = new Float32Array(LN * 3), lanCol = new Float32Array(LN * 3);
+        {
+          for (let k = 0; lanterns.length < LN && k < 6000; k++) {
+            const x = 150 + rnd() * 680, z = sbShore(x) - 80 + rnd() * 170;
+            if (dRoad(x, z) < SB.wo + 26) continue;
+            const c = C(1, 0.62 + rnd() * 0.25, 0.32 + rnd() * 0.2);
+            lanterns.push({ x, z, y: 3 + rnd() * 130, v: 1.6 + rnd() * 1.8, ph: rnd() * P2, s: 0.8 + rnd() * 0.5, c });
+          }
+          lanMesh.count = lanterns.length; lanMesh.frustumCulled = false; root.add(lanMesh);
+          lanterns.forEach((o, i) => { lanCol.set([o.c.r, o.c.g, o.c.b], i * 3); });
+          const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lanPos, 3)); lg.setAttribute('color', new THREE.BufferAttribute(lanCol, 3));
+          const lp = new THREE.Points(lg, new THREE.PointsMaterial({ size: 7, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+          lp.frustumCulled = false; root.add(lp); lanterns.geo = lg;
+        }
+        const LAN_Z = new THREE.Vector3(0, 0, 1), lanM = new THREE.Matrix4(), lanQ = new THREE.Quaternion(), lanS = new THREE.Vector3(), lanP = new THREE.Vector3();
+        const updLanterns = (t, dt) => {
+          lanterns.forEach((o, i) => {
+            o.y += o.v * dt; if (o.y > 140) o.y = 2;
+            const x = o.x + Math.sin(t * 0.4 + o.ph) * 3 + o.y * 0.12, z = o.z + Math.cos(t * 0.33 + o.ph) * 2.5, f = Math.min(1, o.y / 8) * (1 - Math.max(0, (o.y - 110) / 30));
+            lanP.set(x, o.y, z); lanS.setScalar(o.s * Math.max(0.01, f)); lanQ.setFromAxisAngle(LAN_Z, Math.sin(t * 0.8 + o.ph) * 0.08); lanM.compose(lanP, lanQ, lanS); lanMesh.setMatrixAt(i, lanM);
+            const fl = (0.78 + 0.22 * Math.sin(t * 7 + o.ph * 5)) * f; lanPos[i * 3] = x; lanPos[i * 3 + 1] = o.y - 0.2; lanPos[i * 3 + 2] = z;
+            lanCol[i * 3] = o.c.r * fl; lanCol[i * 3 + 1] = o.c.g * fl; lanCol[i * 3 + 2] = o.c.b * fl;
+          });
+          lanMesh.instanceMatrix.needsUpdate = true; lanterns.geo.attributes.position.needsUpdate = true; lanterns.geo.attributes.color.needsUpdate = true;
+        };
+        // 3) 바다 위 불꽃놀이: 하이라이트 구간(+출발 대기·완주 후)에서 연달아 터짐
+        const FW_N = 8, FW_P = 150, fwPos = new Float32Array(FW_N * FW_P * 3), fwCol = new Float32Array(FW_N * FW_P * 3), fwB = [], fwDirs = [];
+        const fwPal = [[1, 0.42, 0.5], [1, 0.8, 0.32], [0.45, 0.95, 1], [1, 0.52, 0.95], [0.7, 1, 0.5], [1, 0.95, 0.82]];
+        for (let p = 0; p < FW_P; p++) { const u = rnd() * 2 - 1, a = rnd() * P2, r = Math.sqrt(1 - u * u); fwDirs.push([r * Math.cos(a), u, r * Math.sin(a), 0.78 + rnd() * 0.3]); }
+        const fwSpawn = (b, t) => { b.x = 180 + rnd() * 560; b.z = 330 + rnd() * 170; b.y = 70 + rnd() * 55; b.t0 = t; b.c = fwPal[(rnd() * fwPal.length) | 0]; b.c2 = fwPal[(rnd() * fwPal.length) | 0]; b.sp = 36 + rnd() * 18; };
+        for (let k = 0; k < FW_N; k++) { const b = {}; fwSpawn(b, -99 - k); fwB.push(b); }
+        const fwGeo = new THREE.BufferGeometry(); fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3)); fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3));
+        const fwPts = new THREE.Points(fwGeo, new THREE.PointsMaterial({ size: 7.5, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+        fwPts.frustumCulled = false; root.add(fwPts);
+        let fwNext = 0;
+        const FW_RISE = 1.0, FW_LIFE = 2.8, ROCKET = [1, 0.86, 0.62];
+        const updFireworks = (t, on) => {
+          if (on && t > fwNext) { let b = fwB[0]; fwB.forEach((q) => { if (q.t0 < b.t0) b = q; }); fwSpawn(b, t); fwNext = t + 0.3 + rnd() * 0.55; }
+          for (let k = 0; k < FW_N; k++) {
+            const b = fwB[k], age = t - b.t0, o = k * FW_P * 3;
+            for (let p = 0; p < FW_P; p++) {
+              const i = o + p * 3; let x = 0, y = -500, z = 0, br = 0, c = b.c;
+              if (age >= 0 && age < FW_RISE) { if (p < 7) { const u = age / FW_RISE; x = b.x; z = b.z; y = b.y * (1 - (1 - u) * (1 - u)) - p * 1.5; br = 0.95 - p * 0.13; c = ROCKET; } }
+              else if (age >= FW_RISE && age < FW_RISE + FW_LIFE) {
+                const a = age - FW_RISE, d = fwDirs[p], r = b.sp * d[3] * (1 - Math.exp(-a * 2.4));
+                x = b.x + d[0] * r; y = b.y + d[1] * r - 3.8 * a * a; z = b.z + d[2] * r;
+                br = 1 - a / FW_LIFE; br *= br * 1.15; if (p % 3 === 0) c = b.c2; if (a > 1.3) br *= 0.55 + 0.45 * Math.sin(t * 37 + p * 1.7);
+                if (a < 0.08) br = 1.6;
+              }
+              fwPos[i] = x; fwPos[i + 1] = y; fwPos[i + 2] = z; fwCol[i] = c[0] * br; fwCol[i + 1] = c[1] * br; fwCol[i + 2] = c[2] * br;
+            }
+          }
+          fwGeo.attributes.position.needsUpdate = true; fwGeo.attributes.color.needsUpdate = true;
+        };
+
         // ---- 따뜻한 불빛 점들 (가로등 · 꼬마전구 · 등대)
         [1.5, 5.5].forEach((size, k) => {
           if (!glowPts[k].length) return;
@@ -4960,8 +5055,12 @@
         });
 
         // ---- 프레임 업데이트: 바다 물결 · 구름 · 배 · 갈매기 · 대관람차 · 등대 불빛 · 그림자 조명
+        let envLastT = 0;
         sunsetEnv = (t) => {
+          const dt = Math.min(0.1, Math.max(0, t - envLastT)); envLastT = t;
           skyG.position.set(camera.position.x, 0, camera.position.z);
+          updLanterns(t, dt);
+          updFireworks(t, race.phase === 'menu' || race.finished || hlZoom > 0.05 || (kart.trackT || 0) > 0.88);
           sea.position.x = camera.position.x; sea.position.z = camera.position.z;
           waterU.uTime.value = t;
           clouds.forEach((c) => { const a = c.a + t * 0.003; c.sp.position.x = Math.cos(a) * c.d; c.sp.position.z = Math.sin(a) * c.d; });
@@ -5023,6 +5122,8 @@
         sunset: {
           id: 'sunset', name: '노을 해변 드라이브', desc: '노을 지는 바닷가를 단 한 바퀴! 해변 대로를 지나 해를 향해 뻗은 바다 위 나무 다리, 등대 곶과 바닷가 마을을 달려요', laps: 1,
           badgeRoad: '노을 해변', badgeHigh: '노을 해변', highY: 999, music: 'village',
+          // 하이라이트: 마지막 코너 ~ 결승 직선에서 카메라가 천천히 뒤로·위로 빠지며 바다 쪽(side +1 = 진행방향 왼쪽) 노을을 보여줌
+          highlight: { t0: 0.9, t1: 0.997, ramp: 0.025, rampOut: 0.01, side: 1, title: 'SUNSET POINT', sub: '노을 하이라이트' },
           root: sunsetRoot, built: false, build: buildSunsetWorld, updateEnv: (t) => sunsetEnv(t), cpMin: 0.3, cpMax: 0.6
         },
         practice: {
@@ -9479,6 +9580,18 @@
       })();
       let steerWheelAngle = 0;
       let padCamZoom = 0; // 부스터존 카메라 축소(후퇴) 보간값
+      let hlZoom = 0;     // 맵 하이라이트 구간 카메라 축소 보간값 (0~1)
+      const hlUi = (() => {
+        const el = document.createElement('div'); el.id = 'hlCine'; el.setAttribute('aria-hidden', 'true'); el.style.display = 'none';
+        el.innerHTML = '<div class="hl-bar top"></div><div class="hl-bar bot"></div><div class="hl-cap"><span class="hl-ln"></span><b></b><i></i><span class="hl-ln r"></span></div>';
+        (document.getElementById('gameContainer') || document.body).appendChild(el);
+        let last = -1, lastMap = '';
+        return (v, m) => {
+          if (m && m.highlight && lastMap !== m.id) { lastMap = m.id; el.querySelector('b').textContent = m.highlight.title || ''; el.querySelector('i').textContent = m.highlight.sub || ''; }
+          const q = Math.round(v * 200) / 200; if (q === last) return; last = q;
+          el.style.display = q > 0 ? '' : 'none'; el.style.setProperty('--hl', String(q));
+        };
+      })();
       function updateCamera(dt) {
         const modeConfigs = [
           { dist: 12.8, height: 5.8, lookAhead: 13.0, baseFov: 62 },
@@ -9490,7 +9603,17 @@
           kart.nitroBoostTimer > 0 || kart.padBoostTimer > 0 || kart.instantBoostTimer > 0;
 
         padCamZoom += ((kart.padBoostTimer > 0 ? 1 : 0) - padCamZoom) * Math.min(1, dt * 4);
-        const targetFov = cfg.baseFov + (isBoosting ? 6 : 0) + (Math.abs(kart.speed) / kart.maxSpeed) * 4 + padCamZoom * 7;
+        // 하이라이트 구간: 진입 시 천천히(약 1.5초) 축소, 구간 끝에서 다시 원래 시점으로
+        const hlMap = MAPS[currentMapId], hlCfg = hlMap.highlight;
+        let hlTarget = 0;
+        if (hlCfg && race.phase === 'racing' && !race.finished && !gamePaused) {
+          const t = kart.trackT || 0, ss = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+          hlTarget = ss(hlCfg.t0, hlCfg.t0 + hlCfg.ramp, t) * (1 - ss(hlCfg.t1 - hlCfg.rampOut, hlCfg.t1, t));
+        }
+        hlZoom += (hlTarget - hlZoom) * Math.min(1, dt * (hlTarget > hlZoom ? 1.6 : 3.2));
+        if (hlZoom < 0.001) hlZoom = 0;
+        hlUi(hlZoom, hlMap);
+        const targetFov = cfg.baseFov + (isBoosting ? 6 : 0) + (Math.abs(kart.speed) / kart.maxSpeed) * 4 + padCamZoom * 7 + hlZoom * (cfg.firstPerson ? 7 : 12);
         camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 7);
         camera.updateProjectionMatrix();
 
@@ -9509,6 +9632,12 @@
         );
 
         if (MAPS[currentMapId].hill) { const gr = kart.grade || 0; desiredLook.y += gr * cfg.lookAhead * 1.2; desiredPos.y += Math.max(0, gr) * 3; }
+        if (hlZoom > 0 && hlCfg) {
+          // 뒤로 +11 · 위로 +6.5, 카메라는 반대쪽으로 비켜서고 시선은 경치 쪽(바다·해)과 하늘로
+          const sd = hlCfg.side || 0, lx = fwdZ * sd, lz = -fwdX * sd;
+          desiredPos.x += -fwdX * hlZoom * 11 - lx * hlZoom * 5; desiredPos.z += -fwdZ * hlZoom * 11 - lz * hlZoom * 5; desiredPos.y += hlZoom * 6.5;
+          desiredLook.x += lx * hlZoom * 8; desiredLook.z += lz * hlZoom * 8; desiredLook.y += hlZoom * 3.6;
+        }
         // 다이내믹 시점: 카트가 보이지 않는 1인칭 (운전자 눈높이)
         const firstPerson = !!cfg.firstPerson && race.phase !== 'menu' && !race.finished;
         if (firstPerson) {
