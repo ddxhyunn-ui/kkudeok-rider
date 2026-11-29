@@ -1795,37 +1795,54 @@
             playTone(523, 784, 0.16, 'triangle', 0.1);
           },
           playNitroBoost(dur) {
-            // 부스터(Ctrl): 점화 "펑!" → 부스터 지속시간 내내 이어지는 애프터버너 굉음(맥동) + 상승하는 터빈음, 끝나면 잦아듦
+            // 부스터(Ctrl): 에너지 방출 — 서브 드롭 "쿠웅" + 공명 필터가 확 열리는 "뿌우웅" 파워 스윕
+            //   → 지속시간 내내 맥동하며 차오르는 에너지 험(디튠 톱니) + 저음 펄스 + 튀는 에너지 스파크, 끝나면 잦아듦
             try {
               const c = ensureContext(); if (!c || muted) return;
               releaseBoost(true);
               dur = Math.max(0.8, dur || 2.4);
               const t = c.currentTime, end = t + dur;
-              toneAt(135, 42, 0.34, 'sine', 0.32, 0, 0.003);                                // 쿵 (점화)
-              noiseBurst(0.2, 2600, 380, 0.7, 0.24, 'lowpass', 0, 0.002);                  // 펑
-              noiseBurst(0.09, 9500, 6000, 0.7, 0.14, 'highpass', 0, 0.002);               // 칙
+              const env = (g, a, peak, hold, at = 0.02) => { g.gain.setValueAtTime(0.0001, t); g.gain.setValueAtTime(0.0001, t + a); // 게인 기본값 1 → 시작 전부터 무음으로 고정
+                g.gain.exponentialRampToValueAtTime(peak, t + a + at); g.gain.exponentialRampToValueAtTime(hold, t + a + 0.5); g.gain.setValueAtTime(hold, Math.max(t + a + 0.5, end - 0.4)); g.gain.exponentialRampToValueAtTime(0.0001, end); };
+              const srcs = [], gains = [];
+              // 1) 방출 임팩트: 서브 드롭 + 짧은 펀치 + 밝은 크랙
+              toneAt(170, 36, 0.5, 'sine', 0.36, 0, 0.003);
+              noiseBurst(0.12, 1800, 300, 0.7, 0.16, 'lowpass', 0, 0.002);
+              noiseBurst(0.05, 9000, 6000, 0.7, 0.08, 'highpass', 0, 0.001);
+              // 2) 파워 스윕: 톱니 화음(A2·E3·A3) → 공명 로우패스 300→6500Hz 확 열림 → 지속 에너지 험으로 이어짐
+              const sw = c.createBiquadFilter(); sw.type = 'lowpass'; sw.Q.value = 4;
+              sw.frequency.setValueAtTime(260, t); sw.frequency.exponentialRampToValueAtTime(6500, t + 0.28); sw.frequency.exponentialRampToValueAtTime(1700, t + 0.75);
+              // 맥동: 8Hz로 필터를 흔들어 "웅웅웅" 에너지 펄스
+              const pl = c.createOscillator(); pl.frequency.setValueAtTime(7, t); pl.frequency.linearRampToValueAtTime(11, end); const pg = c.createGain(); pg.gain.setValueAtTime(0, t); pg.gain.setValueAtTime(0, t + 0.75); pg.gain.linearRampToValueAtTime(700, t + 1.1); // 스윕이 열린 뒤에만 (컷오프가 음수로 가지 않게) pl.connect(pg); pg.connect(sw.frequency); srcs.push(pl);
+              const g1 = c.createGain(); env(g1, 0, 0.16, 0.11, 0.012); gains.push(g1);
+              const mix = c.createGain(); mix.gain.value = 0.2; mix.connect(sw); // 톱니 5개 합 정규화 (공명 피크에서 클리핑 방지)
+              [[110, -12], [110, 12], [164.8, 0], [220, -6], [220, 7]].forEach(([f, dt]) => {
+                const o = c.createOscillator(); o.type = 'sawtooth'; o.detune.value = dt;
+                o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 1.19, end); // 끝까지 서서히 차오름(약 3반음)
+                o.connect(mix); srcs.push(o);
+              });
+              sw.connect(g1); g1.connect(sfxMaster);
+              // 3) 저음 펄스: 55Hz 사인, 맥동과 같은 박자로 트레몰로
+              const sub = c.createOscillator(); sub.type = 'sine'; sub.frequency.setValueAtTime(55, t); sub.frequency.linearRampToValueAtTime(65, end);
+              const g2 = c.createGain(); env(g2, 0.04, 0.07, 0.028, 0.05); gains.push(g2);
+              const tr = c.createOscillator(); tr.frequency.value = 8; const tg = c.createGain(); tg.gain.setValueAtTime(0, t); tg.gain.linearRampToValueAtTime(0.02, t + 0.5); tr.connect(tg); tg.connect(g2.gain);
+              sub.connect(g2); g2.connect(sfxMaster); srcs.push(sub, tr);
+              // 4) 공기 가르는 바람 (얇고 작게 — 속도감만)
               if (!boostNoise) { boostNoise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = boostNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-              const env = (g, peak, hold) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.07); g.gain.exponentialRampToValueAtTime(hold, t + 0.6); g.gain.setValueAtTime(hold, Math.max(t + 0.6, end - 0.35)); g.gain.exponentialRampToValueAtTime(0.0001, end); };
-              // 1) 애프터버너 굉음: 반복 잡음 → 밴드패스 상승 스윕, 17Hz 맥동
-              const src = c.createBufferSource(); src.buffer = boostNoise; src.loop = true;
-              const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
-              bp.frequency.setValueAtTime(320, t); bp.frequency.exponentialRampToValueAtTime(1500, t + 0.55); bp.frequency.linearRampToValueAtTime(1950, end);
-              const g1 = c.createGain(); env(g1, 0.17, 0.11);
-              const lfo = c.createOscillator(); lfo.frequency.value = 17; const lg = c.createGain(); lg.gain.value = 0.028; lfo.connect(lg); lg.connect(g1.gain);
-              src.connect(bp); bp.connect(g1); g1.connect(sfxMaster);
-              // 2) 저음 럼블 (톱니 52→88Hz, 저역 통과)
-              const ru = c.createOscillator(); ru.type = 'sawtooth'; ru.frequency.setValueAtTime(52, t); ru.frequency.exponentialRampToValueAtTime(88, t + 0.7);
-              const rf = c.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 380; const g2 = c.createGain(); env(g2, 0.1, 0.06);
-              ru.connect(rf); rf.connect(g2); g2.connect(sfxMaster);
-              // 3) 터빈 휘슬: 살짝 어긋난 사각파 2개 420→1250Hz 상승 후 유지, 비브라토
-              const tb = c.createBiquadFilter(); tb.type = 'bandpass'; tb.frequency.value = 1900; tb.Q.value = 1.6; const g3 = c.createGain(); env(g3, 0.03, 0.022);
-              const vib = c.createOscillator(); vib.frequency.value = 6; const vg = c.createGain(); vg.gain.value = 14; vib.connect(vg);
-              const ws = [0, 9].map((dt) => { const o = c.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(1250, t + 0.7); o.frequency.linearRampToValueAtTime(1380, end); o.detune.value = dt; vg.connect(o.detune); o.connect(tb); return o; });
-              tb.connect(g3); g3.connect(sfxMaster);
-              toneAt(2400, 3100, 0.4, 'sine', 0.016, 0.05, 0.004);                          // 반짝 여운
-              const srcs = [src, lfo, ru, vib, ...ws];
+              const air = c.createBufferSource(); air.buffer = boostNoise; air.loop = true;
+              const ah = c.createBiquadFilter(); ah.type = 'highpass'; ah.frequency.value = 3200;
+              const g3 = c.createGain(); env(g3, 0.05, 0.035, 0.018, 0.1); gains.push(g3);
+              air.connect(ah); ah.connect(g3); g3.connect(sfxMaster); srcs.push(air);
+              // 5) 에너지 스파크: 고음 '틱·찡' 입자들이 지속시간 동안 랜덤하게 튐
+              const g4 = c.createGain(); g4.gain.value = 1; g4.connect(sfxMaster); gains.push(g4);
+              for (let k = t + 0.12; k < end - 0.15; k += 0.05 + Math.random() * 0.07) {
+                const o = c.createOscillator(), g = c.createGain(), f = 2400 + Math.random() * 3200;
+                o.type = 'sine'; o.frequency.setValueAtTime(f, k); o.frequency.exponentialRampToValueAtTime(f * 1.25, k + 0.05);
+                g.gain.setValueAtTime(0.0001, k); g.gain.exponentialRampToValueAtTime(0.012 + Math.random() * 0.012, k + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, k + 0.06);
+                o.connect(g); g.connect(g4); o.start(k); o.stop(k + 0.07);
+              }
               srcs.forEach((o) => { o.start(t); o.stop(end + 0.05); });
-              boostVoice = { gains: [g1, g2, g3], srcs, end };
+              boostVoice = { gains, srcs, end };
             } catch (_) {}
           },
           playTrackPadBoost() {
