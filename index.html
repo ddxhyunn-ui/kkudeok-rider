@@ -4162,10 +4162,37 @@
           const road = mk(P, null, I, new THREE.MeshPhongMaterial({ map: roadTex, color: 0xb8c0cc, specular: 0x3a4250, shininess: 70, side: THREE.DoubleSide }), U);
           road.userData.road = true;
         }
+        // 코너 구간: 도로 전체 폭에 크고 넓은 회색/검정 사선 줄무늬 패턴
+        {
+          const kOf = (i) => { const a = S[(i - 5 + n) % n], b = S[(i + 5) % n]; let d = Math.atan2(b.tz, b.tx) - Math.atan2(a.tz, a.tx); while (d > Math.PI) d -= P2; while (d < -Math.PI) d += P2; return Math.abs(d) / 34; };
+          const raw = S.map((_, i) => kOf(i) > 1 / 80), on = raw.map((_, i) => { for (let k = -10; k <= 10; k++) if (raw[(i + k + n) % n]) return true; return false; });
+          const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const g = cv.getContext('2d');
+          g.fillStyle = '#2b2e34'; g.fillRect(0, 0, 256, 256);
+          g.fillStyle = '#8d939c';
+          for (let k = -2; k < 3; k++) { g.beginPath(); g.moveTo(k * 128, 0); g.lineTo(k * 128 + 64, 0); g.lineTo(k * 128 + 64 + 256 * 0.6, 256); g.lineTo(k * 128 + 256 * 0.6, 256); g.closePath(); g.fill(); }
+          const r3 = mulberry32(13); for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${r3() < 0.5 ? '0,0,0' : '255,255,255'},${0.05 + r3() * 0.07})`; g.fillRect(r3() * 256, r3() * 256, 1 + r3() * 2, 1 + r3() * 2); }
+          const ctex = new THREE.CanvasTexture(cv); ctex.wrapS = ctex.wrapT = THREE.RepeatWrapping; ctex.anisotropy = 8;
+          const cmat = new THREE.MeshPhongMaterial({ map: ctex, specular: 0x30363f, shininess: 60, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+          const hw = WDC.road, TILE = 2 * hw; // 텍스처 한 장 = 도로 폭 전체 → 줄무늬 폭 약 9
+          let i = 0; while (i < n && on[i]) i++; // 코너 바깥(직선)에서 시작
+          const start = i;
+          for (let c = 0; c < n; c++) {
+            const j = (start + c) % n; if (!on[j] || (c > 0 && on[(j - 1 + n) % n])) continue;
+            const P = [], U = [], I = []; let k = 0, acc = 0, prev = null;
+            for (let q = j; ; q = (q + 1) % n) {
+              const s = S[q]; if (prev) acc += Math.hypot(s.x - prev.x, s.z - prev.z); prev = s;
+              P.push(s.x - s.nx * hw, 0.055, s.z - s.nz * hw, s.x + s.nx * hw, 0.055, s.z + s.nz * hw); U.push(0, acc / TILE, 1, acc / TILE);
+              if (k > 0) I.push((k - 1) * 2, (k - 1) * 2 + 1, k * 2, (k - 1) * 2 + 1, k * 2 + 1, k * 2);
+              k++; if (!on[(q + 1) % n] || k > n) break;
+            }
+            const m = mk(P, null, I, cmat, U); m.userData.road = true;
+          }
+        }
         // 흰 차선(가장자리) + 노란 중앙선
+        const lineMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
         const WH = [0.86, 0.88, 0.9], YE = [0.95, 0.74, 0.16];
-        ribbon(-16.9, -16.3, 0.07, () => WH, lam); ribbon(16.3, 16.9, 0.07, () => WH, lam);
-        ribbon(-0.35, 0.35, 0.07, () => YE, lam);
+        ribbon(-16.9, -16.3, 0.07, () => WH, lineMat); ribbon(16.3, 16.9, 0.07, () => WH, lineMat);
+        ribbon(-0.35, 0.35, 0.07, () => YE, lineMat);
         // 연석: 파랑/흰색 (감속 없음)
         ribbon(-WDC.curb, -WDC.road, 0.09, (s, i) => (Math.floor(cumD[i] / 4) % 2 ? [0.16, 0.36, 0.86] : [0.92, 0.93, 0.95]), lam);
         ribbon(WDC.road, WDC.curb, 0.09, (s, i) => (Math.floor(cumD[i] / 4) % 2 ? [0.16, 0.36, 0.86] : [0.92, 0.93, 0.95]), lam);
@@ -4200,26 +4227,6 @@
           for (let r = 0; r < 2; r++) for (let c = 0; c < rows; c++) { cg.fillStyle = (r + c) % 2 ? '#111' : '#fff'; cg.fillRect(r * 32, c * 32, 32, 32); }
           const chk = new THREE.Mesh(new THREE.PlaneGeometry(3.2, WDC.road * 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cc) })); chk.rotation.x = -Math.PI / 2; chk.position.y = 0.1; g0.add(chk); }
         buildStartGantry(g0, { half: WDC.curb + 0.8, theme: 'wdc', title: 'WDC 코리아 서킷', sub: 'WDC KOREA CIRCUIT' });
-
-        // ---- 부스터존 3곳 (긴 직선)
-        const padTex = (() => {
-          const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-          const pg = g.createLinearGradient(0, 0, 0, H); pg.addColorStop(0, 'rgba(255,236,120,0.92)'); pg.addColorStop(1, 'rgba(255,150,40,0.92)'); g.fillStyle = pg; g.fillRect(0, 0, W, H);
-          g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 14; g.lineCap = 'round'; g.lineJoin = 'round';
-          for (let y0 = 50; y0 <= H - 10; y0 += 64) { g.beginPath(); g.moveTo(22, y0 + 40); g.lineTo(64, y0 - 8); g.lineTo(106, y0 + 40); g.stroke(); }
-          g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(0, 0, 8, H); g.fillRect(W - 8, 0, 8, H);
-          return new THREE.CanvasTexture(cv);
-        })();
-        const padMat = new THREE.MeshBasicMaterial({ map: padTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-        [[860, 547], [605, 193], [845, 268]].forEach(([px, py]) => {
-          const w = wdcW(px, py); let bi = 0, bd = 1e9; S.forEach((s, i) => { const d = Math.hypot(s.x - w[0], s.z - w[1]); if (d < bd) { bd = d; bi = i; } });
-          const P = [], U = [], I = [], hwP = 4.2; let acc = 0, prev = null; const pts = [];
-          for (let i = bi - 5; i <= bi + 5; i++) { const q = S[((i % n) + n) % n]; if (prev) acc += Math.hypot(q.x - prev.x, q.z - prev.z); prev = q; pts.push([q, acc]); }
-          pts.forEach(([q, d], k) => { P.push(q.x - q.nx * hwP, 0.16, q.z - q.nz * hwP, q.x + q.nx * hwP, 0.16, q.z + q.nz * hwP); U.push(0, d / acc, 1, d / acc); if (k < pts.length - 1) I.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); });
-          const pm = mk(P, null, I, padMat, U); pm.receiveShadow = false; pm.renderOrder = 3;
-          const m = S[bi];
-          boostPads.push({ map: 'wdc', x: m.x, y: m.y, z: m.z, tx: m.tx, tz: m.tz, nx: m.nx, nz: m.nz, halfLen: 17, halfWid: 4.2, cooldown: 0 });
-        });
 
         // ---- 급커브 바깥쪽: 노란 화살표 표지판
         {
