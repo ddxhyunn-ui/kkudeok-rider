@@ -1138,6 +1138,14 @@
         let skidFilter = null;
         let skidGain = null;
         let sqOsc1 = null, sqOsc2 = null, sqLfo = null, sqFilter = null, sqGain = null;
+        let boostVoice = null, boostNoise = null; // 부스터 지속음 (도중에 끊기면 빠르게 잦아들게)
+        function releaseBoost(fast) {
+          if (!boostVoice || !ctx) { boostVoice = null; return; }
+          const now = ctx.currentTime, bv = boostVoice; boostVoice = null;
+          if (now >= bv.end) return;
+          bv.gains.forEach((g) => { try { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now); g.gain.exponentialRampToValueAtTime(0.0001, now + (fast ? 0.1 : 0.3)); } catch (_) {} });
+          bv.srcs.forEach((o) => { try { o.stop(now + (fast ? 0.15 : 0.35)); } catch (_) {} });
+        }
 
         function ensureContext() {
           if (muted) return null;
@@ -1673,7 +1681,7 @@
 
         function toggleMute() {
           muted = !muted;
-          if (muted) haltMusic(); else if (musicWanted) startMusic(musicWanted);
+          if (muted) { haltMusic(); releaseBoost(true); } else if (musicWanted) startMusic(musicWanted);
           ui.soundIcon.innerHTML = muted ? SND_OFF : SND_ON;
           ui.soundLabel.textContent = muted ? '사운드 OFF' : '사운드 ON';
           if (muted && ctx && engineGain && skidGain) {
@@ -1707,6 +1715,7 @@
               if (engineGain) engineGain.gain.setTargetAtTime(0.0001, now, 0.12);
               if (skidGain) skidGain.gain.setTargetAtTime(0.0001, now, 0.08);
               if (sqGain) sqGain.gain.setTargetAtTime(0.0001, now, 0.06); // 드리프트 끼익 소리도 함께
+              releaseBoost(true);
             } catch (_) {}
           },
           silenceSkid() { // 드리프트 소리(스키드 노이즈 + 타이어 끼익)만 끄기
@@ -1722,6 +1731,7 @@
               const c = ensureContext();
               if (!c || muted || !engineOsc || !engineGain || !skidGain) return;
               const now = c.currentTime;
+              if (boostVoice && (!isBoosting || now >= boostVoice.end)) releaseBoost(false); // 부스터가 끝나거나 끊기면 굉음도 정리
               const targetFreq = 54 + speedRatio * 96 + (isBoosting ? 38 : 0);
               const targetGain = 0.022 + Math.min(0.045, speedRatio * 0.038);
               engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.06);
@@ -1766,23 +1776,57 @@
             noiseBurst(0.16, 1100, 600, 1.5, 0.05, 'bandpass', 0, 0.01);
           },
           playInstantBoost(isCuttingBoost) {
-            // 순간부스터: 부스터(Ctrl) 사운드를 짧고 높게 변형 — 가스 분사 + 상승 바람 + 터빈음 + 종소리 같은 금속 여운
-            const hi = isCuttingBoost ? 1.12 : 1;
-            noiseBurst(0.2, 8500, 4200, 0.6, 0.15, 'highpass', 0, 0.004);               // 취익!
-            noiseBurst(0.4, 800 * hi, 6800 * hi, 1.4, 0.2, 'bandpass', 0.015, 0.1);     // 쉬잉~ (빠른 상승)
-            toneAt(260 * hi, 900 * hi, 0.34, 'triangle', 0.05, 0.01, 0.08);            // 터빈 상승음
-            toneAt(3900 * hi, 4000 * hi, 0.45, 'sine', 0.03, 0.03, 0.004);              // 종소리 같은 금속 여운
-            toneAt(5200 * hi, 5300 * hi, 0.3, 'sine', 0.015, 0.045, 0.004);             // 배음(딩)
+            // 순간부스터: 짧고 밝은 "팡!" 팝 → "슝" 지퍼 상승음 → 짧은 바람 + 반짝이는 여운 (뉴커팅 부스터는 더 높고 전기 '지직')
+            try {
+              const c = ensureContext(); if (!c || muted) return;
+              const hi = isCuttingBoost ? 1.18 : 1;
+              noiseBurst(0.05, 7500, 3500, 0.8, 0.26, 'highpass', 0, 0.001);            // 팡!
+              toneAt(190 * hi, 58, 0.13, 'sine', 0.24, 0, 0.002);                          // 짧은 펀치
+              toneAt(650 * hi, 2500 * hi, 0.12, 'square', 0.028, 0.008, 0.003);           // 슝 (지퍼)
+              toneAt(1300 * hi, 4300 * hi, 0.16, 'sine', 0.05, 0.016, 0.003);
+              noiseBurst(0.6, 900 * hi, 5600 * hi, 1.4, 0.2, 'bandpass', 0.02, 0.06);     // 쉭 바람
+              noiseBurst(0.85 * (isCuttingBoost ? 1.25 : 1), 2100, 1300, 0.8, 0.13, 'bandpass', 0.05, 0.1); // 분사 꼬리 (순간부스터 지속시간만큼)
+              toneAt(2637 * hi, 2660 * hi, 0.38, 'sine', 0.02, 0.07, 0.004);             // 반짝 (E7)
+              toneAt(3951 * hi, 3980 * hi, 0.26, 'sine', 0.012, 0.1, 0.004);              // 반짝 (B7)
+              if (isCuttingBoost) { toneAt(2600, 1100, 0.09, 'sawtooth', 0.03, 0, 0.002); toneAt(3000, 1300, 0.08, 'sawtooth', 0.022, 0.07, 0.002); } // 지직
+            } catch (_) {}
           },
           playBoosterReady() {
             playTone(523, 784, 0.16, 'triangle', 0.1);
           },
-          playNitroBoost() {
-            // 부스터(Ctrl): 질소 분사 "취익!" → 점점 치솟는 "쉬이이잉~" + 터빈 상승음 + 은은한 금속 여운
-            noiseBurst(0.4, 8000, 3500, 0.6, 0.16, 'highpass', 0, 0.006);
-            noiseBurst(0.95, 500, 5200, 1.4, 0.22, 'bandpass', 0.03, 0.25);
-            toneAt(160, 620, 0.85, 'triangle', 0.05, 0.02, 0.2);
-            toneAt(3100, 3200, 0.8, 'sine', 0.025, 0.04, 0.004);
+          playNitroBoost(dur) {
+            // 부스터(Ctrl): 점화 "펑!" → 부스터 지속시간 내내 이어지는 애프터버너 굉음(맥동) + 상승하는 터빈음, 끝나면 잦아듦
+            try {
+              const c = ensureContext(); if (!c || muted) return;
+              releaseBoost(true);
+              dur = Math.max(0.8, dur || 2.4);
+              const t = c.currentTime, end = t + dur;
+              toneAt(135, 42, 0.34, 'sine', 0.32, 0, 0.003);                                // 쿵 (점화)
+              noiseBurst(0.2, 2600, 380, 0.7, 0.24, 'lowpass', 0, 0.002);                  // 펑
+              noiseBurst(0.09, 9500, 6000, 0.7, 0.14, 'highpass', 0, 0.002);               // 칙
+              if (!boostNoise) { boostNoise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = boostNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+              const env = (g, peak, hold) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.07); g.gain.exponentialRampToValueAtTime(hold, t + 0.6); g.gain.setValueAtTime(hold, Math.max(t + 0.6, end - 0.35)); g.gain.exponentialRampToValueAtTime(0.0001, end); };
+              // 1) 애프터버너 굉음: 반복 잡음 → 밴드패스 상승 스윕, 17Hz 맥동
+              const src = c.createBufferSource(); src.buffer = boostNoise; src.loop = true;
+              const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+              bp.frequency.setValueAtTime(320, t); bp.frequency.exponentialRampToValueAtTime(1500, t + 0.55); bp.frequency.linearRampToValueAtTime(1950, end);
+              const g1 = c.createGain(); env(g1, 0.17, 0.11);
+              const lfo = c.createOscillator(); lfo.frequency.value = 17; const lg = c.createGain(); lg.gain.value = 0.028; lfo.connect(lg); lg.connect(g1.gain);
+              src.connect(bp); bp.connect(g1); g1.connect(sfxMaster);
+              // 2) 저음 럼블 (톱니 52→88Hz, 저역 통과)
+              const ru = c.createOscillator(); ru.type = 'sawtooth'; ru.frequency.setValueAtTime(52, t); ru.frequency.exponentialRampToValueAtTime(88, t + 0.7);
+              const rf = c.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 380; const g2 = c.createGain(); env(g2, 0.1, 0.06);
+              ru.connect(rf); rf.connect(g2); g2.connect(sfxMaster);
+              // 3) 터빈 휘슬: 살짝 어긋난 사각파 2개 420→1250Hz 상승 후 유지, 비브라토
+              const tb = c.createBiquadFilter(); tb.type = 'bandpass'; tb.frequency.value = 1900; tb.Q.value = 1.6; const g3 = c.createGain(); env(g3, 0.03, 0.022);
+              const vib = c.createOscillator(); vib.frequency.value = 6; const vg = c.createGain(); vg.gain.value = 14; vib.connect(vg);
+              const ws = [0, 9].map((dt) => { const o = c.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(1250, t + 0.7); o.frequency.linearRampToValueAtTime(1380, end); o.detune.value = dt; vg.connect(o.detune); o.connect(tb); return o; });
+              tb.connect(g3); g3.connect(sfxMaster);
+              toneAt(2400, 3100, 0.4, 'sine', 0.016, 0.05, 0.004);                          // 반짝 여운
+              const srcs = [src, lfo, ru, vib, ...ws];
+              srcs.forEach((o) => { o.start(t); o.stop(end + 0.05); });
+              boostVoice = { gains: [g1, g2, g3], srcs, end };
+            } catch (_) {}
           },
           playTrackPadBoost() {
             // 부스터존: 전자 레이저 \"삐뵤오옹~\" 상승 스윕 + 반짝이는 고음 + 바람 샤워
@@ -6199,7 +6243,7 @@
         if (kart.boosterCount <= 0 || isAnyBoostActive() || !inputState.ACCEL) return;
         kart.boosterCount -= 1;
         kart.nitroBoostTimer = vehStat().nitroTime;
-        audio.playNitroBoost();
+        audio.playNitroBoost(kart.nitroBoostTimer);
       }
 
       function startDriftWithDir(dir, isDouble = false) {
