@@ -1294,58 +1294,145 @@
 
 
         // ----------------------------------------------------------------------
-        // 배경음악 (직접 작곡·합성한 시퀀서): 빌리지 / 노르테유 / 성도고
+        // 배경음악: 직접 작곡한 맵별 BGM 6곡 + 실시간 합성 시퀀서
+        //   곡 = 섹션(인트로/벌스/후렴/브리지…) 순서대로 재생 후 반복
+        //   악보 표기: 코드 "Fmaj7 Em7+A7 …" (마디마다, '+'는 반 마디씩 두 코드)
+        //             멜로디 "A5:3 G5:1 F5 E5 …" (음이름+옥타브, ':길이'는 16분음표 수, 기본 2, r = 쉼표)
+        //   style = 편곡(드럼·베이스·반주) 방식, lead = 멜로디 음색
         // ----------------------------------------------------------------------
         const mtof = (n) => 440 * Math.pow(2, (n - 69) / 12);
         let musicBus = null, musicTimer = null, musicWanted = null, musicNoise = null, musicDist = null;
-        let mStep = 0, mNext = 0, mSong = null, mLeadSend = null;
+        let mStep = 0, mNext = 0, mSong = null, mLeadSend = null, mRev = null, mPump = null, mPumpOn = false;
 
-        const SONGS = {
+        const SONGS_SRC = {
+          // 빌리지 성도의 질주 — 「하이웨이 선샤인」 밝은 드라이빙 팝 (D장조, 150)
           village: {
-            bpm: 142,
-            chords: [[45, 52, 57, 60], [41, 48, 53, 57], [48, 55, 60, 64], [43, 50, 55, 59], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59], [40, 47, 52, 56]],
-            lead: [
-              [[0,76,3],[3,72,1],[4,74,2],[6,72,2],[8,69,4],[12,72,2],[14,74,2]],
-              [[0,77,3],[3,74,1],[4,76,2],[6,74,2],[8,72,4],[12,69,2],[14,72,2]],
-              [[0,79,3],[3,76,1],[4,77,2],[6,76,2],[8,72,4],[12,76,2],[14,79,2]],
-              [[0,79,2],[2,74,2],[4,71,2],[6,74,2],[8,79,4],[12,78,2],[14,79,2]],
-              [[0,81,3],[3,76,1],[4,77,2],[6,76,2],[8,72,4],[12,76,2],[14,77,2]],
-              [[0,81,3],[3,77,1],[4,76,2],[6,77,2],[8,81,4],[12,77,2],[14,76,2]],
-              [[0,79,2],[2,81,2],[4,83,2],[6,81,2],[8,79,2],[10,74,2],[12,71,2],[14,74,2]],
-              [[0,80,3],[3,76,1],[4,71,2],[6,76,2],[8,80,4],[12,83,2],[14,80,2]]
+            bpm: 150, style: 'drive', lead: { type: 'square', vol: 0.06, cut: 3600, det: 6, vib: [5.5, 14], echo: 0.5, rev: 0.12 },
+            sections: [
+              { lvl: 1, chords: 'D Bm G A' },
+              { lvl: 2, chords: 'D A Bm G D A G A', lead: [
+                'F#5:3 E5:1 D5 E5 F#5:4 A5 F#5', 'E5:3 C#5:1 A4 C#5 E5:4 r E5', 'D5:3 C#5:1 B4 C#5 D5 F#5 E5 D5', 'B4:4 D5 G5:4 F#5 E5 D5',
+                'F#5:3 E5:1 D5 E5 F#5:4 A5 B5', 'A5:3 G5:1 F#5 E5 C#5:4 E5 A5', 'B5:4 A5 G5 F#5 G5 A5:4', 'A5:6 G5 F#5 E5 C#5:4'] },
+              { lvl: 3, chords: 'G A F#m Bm G A D D', lead: [
+                'D6:4 B5 A5 G5 A5 B5:4', 'C#6:4 A5 E5 A5 B5 C#6:4', 'A5:3 F#5:1 C#6:4 A5 F#5 E5:4', 'F#5 D5 B4 D5 F#5:4 B5:4',
+                'D6:4 B5 A5 G5 A5 B5:4', 'C#6:3 B5:1 A5 B5 C#6 E6 C#6:4', 'D6:6 C#6 B5 A5 F#5:4', 'A5 F#5 A5 D6:10'] },
+              { lvl: 2, chords: 'D A Bm G D A G A', leadRef: 1 },
+              { lvl: 3, chords: 'G A F#m Bm G A D D', leadRef: 2 },
+              { lvl: 2, chords: 'Bm F#m G D Em F#m G A', lead: [
+                'B5:6 A5 F#5:8', 'A5:6 F#5 C#5:8', 'B5:4 D6:4 B5:4 G5:4', 'A5:8 F#5:4 D5:4',
+                'G5:6 E5 B4:8', 'A5:6 F#5 C#6:8', 'D6:4 B5:4 G5:4 B5:4', 'C#6:4 E6:4 A5:8'] },
+              { lvl: 3, chords: 'G A F#m Bm G A D D', leadRef: 2 }
             ]
           },
-          // 성도고: 밝고 경쾌한 학교 질주 팝펑크 (F-G-Em-Am 왕도 진행, 글로켄슈필 종소리)
-          seongdo: {
-            bpm: 156,
-            chords: [[41, 48, 53, 57], [43, 50, 55, 59], [40, 47, 52, 55], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59], [48, 55, 60, 64], [48, 55, 60, 64]],
-            lead: [
-              [[0,77,2],[2,81,2],[4,84,4],[8,81,2],[10,79,2],[12,77,4]],
-              [[0,79,2],[2,83,2],[4,83,4],[8,79,2],[10,81,2],[12,83,4]],
-              [[0,76,2],[2,79,2],[4,83,4],[8,79,2],[10,76,2],[12,79,4]],
-              [[0,81,3],[3,79,1],[4,76,4],[8,72,2],[10,76,2],[12,81,4]],
-              [[0,77,2],[2,81,2],[4,84,4],[8,86,2],[10,84,2],[12,81,4]],
-              [[0,83,2],[2,81,2],[4,79,4],[8,81,2],[10,83,2],[12,86,2],[14,83,2]],
-              [[0,84,4],[4,79,2],[6,76,2],[8,79,2],[10,84,2],[12,79,4]],
-              [[0,76,2],[2,79,2],[4,84,4],[8,83,2],[10,81,2],[12,79,2],[14,72,2]]
-            ]
-          },
+          // 노르테유 구덕프레스 — 「핑크 오비트」 우주 신스웨이브 (E단조, 118)
           norteu: {
-            bpm: 134,
-            chords: [[40, 47, 52, 55], [40, 47, 52, 55], [36, 43, 48, 52], [38, 45, 50, 54], [40, 47, 52, 55], [40, 47, 52, 55], [36, 43, 48, 52], [38, 45, 50, 54]],
-            lead: [
-              [[0,71,2],[3,76,1],[4,74,2],[8,71,2],[10,67,2],[12,71,3]],
-              [[0,67,2],[2,71,2],[4,74,2],[6,76,2],[8,79,4],[12,76,2],[14,74,2]],
-              [[0,72,2],[2,76,2],[4,79,4],[8,76,2],[10,72,2],[12,76,4]],
-              [[0,74,2],[2,78,2],[4,81,4],[8,78,2],[10,74,2],[12,78,2],[14,81,2]],
-              [[0,71,2],[3,76,1],[4,74,2],[8,71,2],[10,67,2],[12,71,3]],
-              [[0,67,2],[2,71,2],[4,74,2],[6,76,2],[8,79,4],[12,83,2],[14,81,2]],
-              [[0,72,2],[2,76,2],[4,79,4],[8,84,2],[10,83,2],[12,79,4]],
-              [[0,81,2],[2,79,2],[4,78,2],[6,74,2],[8,78,8]]
+            bpm: 118, style: 'synthwave', pump: true, gain: 1.15, lead: { type: 'sawtooth', vol: 0.05, cut: 2400, det: 9, vib: [5, 22], echo: 0.7, rev: 0.3 },
+            sections: [
+              { lvl: 1, chords: 'Em C D Bm' },
+              { lvl: 2, chords: 'Em C G D Em C D B', lead: [
+                'B4:4 E5:4 G5:6 F#5', 'E5:8 r:4 G5 A5', 'B5:6 A5 G5:4 D5:4', 'F#5:8 E5:4 D5:4',
+                'E5:4 G5:4 B5:6 A5', 'G5:6 E5 C6:8', 'A5:6 F#5 D6:8', 'D#6:8 B5:4 F#5:4'] },
+              { lvl: 3, chords: 'C D Bm Em Am C D B', lead: [
+                'E6:6 D6 C6:4 B5:4', 'A5:6 B5 D6:8', 'F#6:6 E6 D6:4 B5:4', 'E6:12 r:4',
+                'C6:6 B5 A5:4 E5:4', 'G5:4 C6:4 E6:8', 'F#6:6 E6 D6:4 A5:4', 'D#6:4 F#6:4 B5:8'] },
+              { lvl: 1, chords: 'Em C D B' },
+              { lvl: 2, chords: 'Em C G D Em C D B', leadRef: 1 },
+              { lvl: 3, chords: 'C D Bm Em Am C D B', leadRef: 2 }
+            ]
+          },
+          // 꾸덕꾸덕 성도고 질주 — 「종소리 대시」 팝펑크 (G장조, 176)
+          seongdo: {
+            bpm: 176, style: 'punk', lead: { type: 'square', vol: 0.055, cut: 3400, det: 5, vib: [6, 10], echo: 0.35, rev: 0.1, bell: true },
+            sections: [
+              { lvl: 2, chords: 'G D Em C' },
+              { lvl: 2, chords: 'G D Em C G D C D', lead: [
+                'B4 D5 G5:4 F#5 G5 A5:4', 'F#5:4 E5 D5 A4:4 D5 E5', 'G5:4 F#5 E5 B4:4 E5 F#5', 'G5:6 E5 C5:4 r:4',
+                'B4 D5 G5:4 A5 B5 D6:4', 'C6 B5 A5:4 F#5:4 D5:4', 'E5 G5 C6:4 B5 A5 G5:4', 'A5:8 r:4 D5 F#5'] },
+              { lvl: 3, chords: 'C D Bm Em C D G G', lead: [
+                'E6:4 D6 C6 D6:4 E6:4', 'F#6:4 E6 D6 A5:8', 'D6:4 B5 A5 B5:4 D6:4', 'E6:6 D6 B5:8',
+                'E6:4 D6 C6 D6:4 E6:4', 'F#6:4 A6:4 F#6 E6 D6:4', 'G6:6 F#6 D6:8', 'B5 D6 G6:12'] },
+              { lvl: 2, chords: 'G D Em C G D C D', leadRef: 1 },
+              { lvl: 3, chords: 'C D Bm Em C D G G', leadRef: 2 },
+              { lvl: 1, chords: 'Em C G D Em C D D', lead: [
+                'B5:8 G5:8', 'E5:8 G5:8', 'D5:8 B4:8', 'A4:8 D5:8', 'B5:8 E6:8', 'G6:8 E6:8', 'F#6:8 A6:8', 'D6:4 A5:4 F#5:4 D5:4'] },
+              { lvl: 3, chords: 'C D Bm Em C D G G', leadRef: 2 }
+            ]
+          },
+          // WDC 코리아 서킷 — 「레인 랩」 비 오는 도심 리퀴드 드럼앤베이스 (C단조, 172)
+          wdc: {
+            bpm: 172, style: 'dnb', lead: { type: 'triangle', vol: 0.085, cut: 4200, det: 4, vib: [5, 16], echo: 0.75, rev: 0.35 },
+            sections: [
+              { lvl: 0, chords: 'Abmaj7 Gm7 Fm7 G7' },
+              { lvl: 2, chords: 'Cm7 Abmaj7 Ebmaj7 Bb Cm7 Abmaj7 Fm7 G7', lead: [
+                'G5:6 Eb5 F5:4 G5:4', 'C6:8 Bb5:4 G5:4', 'Bb5:6 G5 Eb5:8', 'F5:4 G5:4 Bb5:4 D6:4',
+                'Eb6:6 D6 C6:4 G5:4', 'C6:6 Bb5 Ab5:4 G5:4', 'Ab5:4 C6:4 Eb6:4 C6:4', 'D6:6 B5 G5:8'] },
+              { lvl: 3, chords: 'Abmaj7 Bb Gm7 Cm7 Abmaj7 Bb G7 G7', lead: [
+                'Eb6:4 G6:4 F6:4 Eb6:4', 'D6:6 F6 Bb5:8', 'D6:4 Bb5:4 F6:4 D6:4', 'Eb6:8 C6:4 G5:4',
+                'Eb6:4 G6:4 F6:4 Eb6:4', 'F6:6 D6 Bb5:4 C6:4', 'D6:4 F6:4 B5:4 D6:4', 'G6:8 F6:4 D6:4'] },
+              { lvl: 0, chords: 'Abmaj7 Gm7 Fm7 G7' },
+              { lvl: 2, chords: 'Cm7 Abmaj7 Ebmaj7 Bb Cm7 Abmaj7 Fm7 G7', leadRef: 1 },
+              { lvl: 3, chords: 'Abmaj7 Bb Gm7 Cm7 Abmaj7 Bb G7 G7', leadRef: 2 },
+              { lvl: 3, chords: 'Abmaj7 Bb Gm7 Cm7 Abmaj7 Bb G7 G7', leadRef: 2 }
+            ]
+          },
+          // 노을 해변 드라이브 — 「선셋 피어」 시티팝 · 트로피컬 (F장조, 108)
+          sunset: {
+            bpm: 108, style: 'citypop', gain: 1.3, lead: { type: 'square', vol: 0.05, cut: 2600, det: 7, vib: [5.2, 18], echo: 0.55, rev: 0.25 },
+            sections: [
+              { lvl: 1, chords: 'Bbmaj7 Am7 Gm7 C7sus4' },
+              { lvl: 2, chords: 'Fmaj7 Em7+A7 Dm7 Cm7+F7 Bbmaj7 Am7 Gm7 C7sus4', lead: [
+                'A5:3 G5:1 F5 E5 F5:4 C5:4', 'D5 E5 G5:4 E5 C#5 E5:4', 'F5:3 E5:1 D5 C5 D5:4 A5:4', 'G5 Bb5 G5 Eb5 A5:4 C6:4',
+                'D6:6 C6 A5:4 F5:4', 'E5:6 G5 C6:4 A5:4', 'Bb5:3 A5:1 G5 F5 D5:4 F5:4', 'G5:8 F5:4 G5:4'] },
+              { lvl: 3, chords: 'Bbmaj7 C7 Am7 Dm7 Gm7 C7 Fmaj7 Fmaj7', lead: [
+                'F5:4 A5 C6 D6:4 C6:4', 'Bb5:6 A5 G5:4 E5:4', 'E6:4 D6 C6 A5:8', 'F5 A5 C6 D6 F6:4 E6:4',
+                'D6:6 C6 Bb5:4 F5:4', 'E6:4 G6:4 E6 C6 Bb5:4', 'A5:8 C6:4 E6:4', 'F6:12 r:4'] },
+              { lvl: 2, chords: 'Bbmaj7 Am7 Gm7 C7sus4' },
+              { lvl: 2, chords: 'Fmaj7 Em7+A7 Dm7 Cm7+F7 Bbmaj7 Am7 Gm7 C7sus4', leadRef: 1 },
+              { lvl: 3, chords: 'Bbmaj7 C7 Am7 Dm7 Gm7 C7 Fmaj7 Fmaj7', leadRef: 2 }
+            ]
+          },
+          // 연습모드 — 「숲속 쉼표」 느긋한 로파이 (C장조, 88)
+          practice: {
+            bpm: 88, style: 'lofi', swing: 0.2, gain: 1.2, lead: { type: 'triangle', vol: 0.07, cut: 3000, det: 3, vib: [4.5, 12], echo: 0.45, rev: 0.3 },
+            sections: [
+              { lvl: 1, chords: 'Cmaj7 Am7 Dm7 G7' },
+              { lvl: 2, chords: 'Cmaj7 Am7 Dm7 G7 Em7 A7 Dm7 G7', lead: [
+                'E5:4 G5 B5:6 A5:4', 'G5:6 E5 C5:8', 'F5:4 A5 C6:6 A5:4', 'B5:6 G5 F5:4 D5:4',
+                'G5:4 B5 D6:6 B5:4', 'C#6:6 A5 E5:4 G5:4', 'F5:6 E5 D5:4 A4:4', 'B4:4 D5:4 F5:4 G5:4'] },
+              { lvl: 3, chords: 'Fmaj7 Em7 Dm7 Cmaj7 Fmaj7 Em7 Dm7+G7 Cmaj7', lead: [
+                'A5:6 C6 E6:8', 'D6:6 B5 G5:8', 'C6:4 A5:4 F5:4 A5:4', 'B5:8 G5:8',
+                'A5:4 C6:4 F6:4 E6:4', 'D6:6 B5 G5:4 E5:4', 'F5:4 A5:4 B5:4 D6:4', 'C6:12 r:4'] },
+              { lvl: 2, chords: 'Cmaj7 Am7 Dm7 G7 Em7 A7 Dm7 G7', leadRef: 1 },
+              { lvl: 3, chords: 'Fmaj7 Em7 Dm7 Cmaj7 Fmaj7 Em7 Dm7+G7 Cmaj7', leadRef: 2 }
             ]
           }
         };
 
+        // ---- 악보 해석: 음이름 → MIDI, 마디 문자열 → [시작, 음, 길이], 코드 이름 → 베이스 근음 + 보이싱
+        const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+        const noteNum = (s) => { const m = /^([A-G])([#b]?)(-?\d)$/.exec(s); if (!m) throw new Error('bad note ' + s); return 12 * (+m[3] + 1) + PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); };
+        const parseBar = (str) => { const out = []; let p = 0; str.trim().split(/\s+/).forEach((tok) => { const [nm, l] = tok.split(':'), len = +(l || 2); if (nm !== 'r' && p < 16) out.push([p, noteNum(nm), Math.min(len, 16 - p)]); p += len; }); if (p !== 16) console.warn('[BGM] 마디 길이', p, str); return out; };
+        const QUAL = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], sus4: [0, 5, 7], '7sus4': [0, 5, 7, 10], dim: [0, 3, 6], m9: [0, 3, 7, 10, 14], maj9: [0, 4, 7, 11, 14], add9: [0, 4, 7, 14] };
+        const parseChord = (s) => {
+          const m = /^([A-G])([#b]?)(.*)$/.exec(s), iv = QUAL[m[3]]; if (!iv) throw new Error('bad chord ' + s);
+          const pc = (PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+          const tones = iv.slice(1).map((i) => { let x = 48 + pc + i; while (x < 55) x += 12; while (x > 67) x -= 12; return x; }).sort((a, b) => a - b);
+          return { root: 36 + pc, tones, all: [36 + pc, ...tones] };
+        };
+        function compileSong(src) {
+          const bars = [], leads = [];
+          src.sections.forEach((sec, si) => {
+            const L = sec.lead ? sec.lead.map(parseBar) : sec.leadRef !== undefined ? leads[sec.leadRef] : null;
+            leads[si] = L;
+            const cs = sec.chords.trim().split(/\s+/);
+            cs.forEach((c, k) => bars.push({ chords: c.split('+').map(parseChord), lead: L ? L[k] : null, lvl: sec.lvl, first: k === 0, last: k === cs.length - 1, sec: si }));
+          });
+          return Object.assign({}, src, { bars });
+        }
+        const SONGS = {};
+        Object.keys(SONGS_SRC).forEach((k) => { try { SONGS[k] = compileSong(SONGS_SRC[k]); } catch (e) { console.warn('[BGM]', k, e); } });
+
+        // ---- 악기
         function mVoice(type, freq, t, dur, vol, cutoff, dest, attack = 0.005) {
           const c = ctx;
           const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t);
@@ -1356,103 +1443,178 @@
           g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(attack + 0.02, dur));
           o.connect(f); f.connect(g); g.connect(dest || musicBus);
           o.start(t); o.stop(t + dur + 0.05);
+          return g;
         }
-        function mNoise(t, dur, type, freq, q, vol) {
+        function mNoise(t, dur, type, freq, q, vol, dest) {
           const c = ctx;
           const src = c.createBufferSource(); src.buffer = musicNoise;
           const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
           const g = c.createGain();
           g.gain.setValueAtTime(vol, t);
           g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-          src.connect(f); f.connect(g); g.connect(musicBus);
+          src.connect(f); f.connect(g); g.connect(dest || musicBus);
           src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
         }
+        const toRev = (g, amt) => { if (mRev && amt > 0) { const s = ctx.createGain(); s.gain.value = amt; g.connect(s); s.connect(mRev); } };
         function mKick(t, vol = 0.9) {
           const c = ctx; const o = c.createOscillator(); o.type = 'sine';
           o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.13);
           const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
           o.connect(g); g.connect(musicBus); o.start(t); o.stop(t + 0.22);
+          if (mPumpOn && mPump) { mPump.gain.cancelScheduledValues(t); mPump.gain.setValueAtTime(0.28, t); mPump.gain.linearRampToValueAtTime(1, t + 0.24); }
         }
-        function mSnare(t, vol = 0.5) {
+        function mSnare(t, vol = 0.5, rev = 0) {
           mNoise(t, 0.16, 'bandpass', 1900, 0.8, vol);
           mVoice('triangle', 200, t, 0.09, vol * 0.5, 1200, musicBus, 0.002);
+          if (rev && mRev) mNoise(t, 0.35, 'bandpass', 1700, 0.6, vol * rev, mRev);
         }
+        const mHat = (t, vol, open) => mNoise(t, open ? 0.22 : 0.035, 'highpass', open ? 6800 : 7800, 0.7, vol);
+        const mClap = (t, vol) => { [0, 0.011, 0.022].forEach((d, k) => mNoise(t + d, k === 2 ? 0.14 : 0.03, 'bandpass', 1500, 1.1, vol)); if (mRev) mNoise(t + 0.022, 0.3, 'bandpass', 1400, 0.8, vol * 0.5, mRev); };
+        const mRim = (t, vol) => { mNoise(t, 0.03, 'bandpass', 3200, 3, vol); mVoice('triangle', 820, t, 0.04, vol * 0.5, 4000, musicBus, 0.001); };
+        const mCrash = (t, vol) => { mNoise(t, 1.3, 'highpass', 5200, 0.6, vol); if (mRev) mNoise(t, 1.0, 'highpass', 4800, 0.6, vol * 0.5, mRev); };
+        const mShaker = (t, vol) => mNoise(t, 0.05, 'bandpass', 9000, 1.5, vol);
+        function mPad(chord, t, dur, vol, cut, dest) { // 디튠 톱니 2개 + 느린 어택, 펌핑 버스로
+          chord.tones.forEach((n) => [-7, 7].forEach((dt) => {
+            const c = ctx, o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(mtof(n), t); o.detune.value = dt;
+            const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; const g = c.createGain();
+            g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.35, dur * 0.3)); g.gain.setValueAtTime(vol, t + dur * 0.8); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+            o.connect(f); f.connect(g); g.connect(dest || musicBus); toRev(g, 0.35); o.start(t); o.stop(t + dur + 0.05);
+          }));
+        }
+        function mEP(n, t, dur, vol, dest) { // 일렉트릭 피아노(로즈 느낌): 사인 + 배음 + 짧은 종 어택
+          const f = mtof(n);
+          toRev(mVoice('sine', f, t, dur, vol, 6000, dest, 0.004), 0.3);
+          mVoice('sine', f * 2, t, dur * 0.45, vol * 0.32, 6000, dest, 0.003);
+          mVoice('triangle', f * 4, t, 0.09, vol * 0.12, 8000, dest, 0.001);
+        }
+        function mBell(n, t, dur, vol) { const f = mtof(n); toRev(mVoice('sine', f, t, dur, vol, 9000, musicBus, 0.002), 0.25); mVoice('sine', f * 2.76, t, dur * 0.45, vol * 0.35, 9000, musicBus, 0.002); if (f * 5.4 < 15000) mVoice('sine', f * 5.4, t, dur * 0.2, vol * 0.12, 12000, musicBus, 0.001); }
+        function mSteel(n, t, vol) { // 스틸드럼: 살짝 떨어지는 음정 + 배음
+          const c = ctx, f = mtof(n), o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+          o.type = 'sine'; o2.type = 'sine'; o.frequency.setValueAtTime(f * 1.015, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.06); o2.frequency.setValueAtTime(f * 2.01, t);
+          const g2 = c.createGain(); g2.gain.value = 0.45; o2.connect(g2); g2.connect(g); o.connect(g);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+          g.connect(musicBus); toRev(g, 0.3); o.start(t); o2.start(t); o.stop(t + 0.45); o2.stop(t + 0.45);
+        }
+        function mGuitar(root, t, dur, vol, cut) { // 파워코드(근음·5도·옥타브) + 디스토션
+          const c = ctx, g = c.createGain(), f = c.createBiquadFilter(), sh = c.createWaveShaper(); sh.curve = musicDist; sh.oversample = '2x';
+          f.type = 'lowpass'; f.frequency.value = cut; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          [root + 12, root + 19, root + 24].forEach((n, k) => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(mtof(n), t); o.detune.value = k * 4 - 4; o.connect(sh); o.start(t); o.stop(t + dur + 0.05); });
+          const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 40; // 디스토션 DC 차단
+          sh.connect(hp); hp.connect(f); f.connect(g); g.connect(musicBus); toRev(g, 0.12);
+        }
+        function mBass(n, t, dur, vol, cut, type = 'sawtooth') { mVoice(type, mtof(n), t, dur, vol, cut, musicBus, 0.004); mVoice('sine', mtof(n), t, dur, vol * 0.8, 300, musicBus, 0.004); }
+        function mLead(cfg, n, t, dur) { // 멜로디: 디튠 2오실레이터 + 늦게 걸리는 비브라토 + 에코/리버브
+          const c = ctx, f = mtof(n), fl = c.createBiquadFilter(), g = c.createGain();
+          fl.type = 'lowpass'; fl.frequency.value = cfg.cut; fl.Q.value = 0.8;
+          const sus = cfg.vol * 0.78, end = t + Math.max(0.06, dur);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(cfg.vol, t + 0.008); g.gain.exponentialRampToValueAtTime(sus, t + 0.12);
+          g.gain.setValueAtTime(sus, Math.max(t + 0.12, end - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, end + 0.06);
+          const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = cfg.vib[0]; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(dur > 0.3 ? cfg.vib[1] : 0, t + Math.min(0.35, dur * 0.6)); lfo.connect(lg);
+          [0, cfg.det].forEach((dt) => { const o = c.createOscillator(); o.type = cfg.type; o.frequency.setValueAtTime(f, t); o.detune.value = dt; lg.connect(o.detune); o.connect(fl); o.start(t); o.stop(end + 0.1); });
+          lfo.start(t); lfo.stop(end + 0.1);
+          fl.connect(g); g.connect(musicBus);
+          if (mLeadSend && cfg.echo) { const s = c.createGain(); s.gain.value = cfg.echo; g.connect(s); s.connect(mLeadSend); }
+          toRev(g, cfg.rev || 0);
+          if (cfg.bell) mBell(n + 12, t, Math.min(1.2, dur + 0.4), 0.03);
+        }
+
+        // ---- 편곡 스타일: (곡, 마디, 현재 코드, 16분 위치, 시각, 16분 길이)
+        const STYLES = {
+          // 드라이빙 팝: 포온더플로어 + 옥타브 펌핑 베이스 + 16분 아르페지오, 후렴에 오픈하이햇·패드·크래시
+          drive(song, B, ch, s, t, sp) {
+            const L = B.lvl;
+            if (L >= 1 && s % 4 === 0) mKick(t, L >= 2 ? 0.9 : 0.6);
+            if (L >= 2 && (s === 4 || s === 12)) mSnare(t, 0.42, 0.25);
+            if (L >= 1 && s % 2 === 0) mHat(t, s % 4 === 2 ? 0.15 : 0.09, L >= 3 && s % 4 === 2);
+            if (B.last && L >= 2 && s >= 12) mSnare(t, 0.18 + (s - 12) * 0.06);
+            if (B.first && s === 0 && L >= 3) mCrash(t, 0.13);
+            if (L >= 2 && s % 2 === 0) mBass(ch.root + ((s === 6 || s === 14) ? 12 : 0), t, sp * 1.8, 0.19, 560);
+            if (L === 1 && s % 4 === 0) mBass(ch.root, t, sp * 3.5, 0.15, 400);
+            mVoice('triangle', mtof(ch.tones[[0, 1, 2, 1][s % 4] % ch.tones.length] + 12), t, sp * 0.9, L >= 3 ? 0.045 : 0.04, 3400, musicBus, 0.003);
+            if (L >= 3 && s === 0) mPad(ch, t, sp * 16, 0.016, 2200);
+          },
+          // 신스웨이브: 펌핑 패드 + 16분 톱니 아르페지오(에코) + 8분 베이스 + 리버브 큰 스네어
+          synthwave(song, B, ch, s, t, sp) {
+            const L = B.lvl;
+            if (s === 0) mPad(ch, t, sp * 16, L >= 3 ? 0.022 : 0.018, L >= 2 ? 2000 : 1300, mPump);
+            if (L >= 1) { const seq = [ch.all[1], ch.all[2], ch.all[3] || ch.all[1] + 12, ch.all[2] + 12]; const g = mVoice('sawtooth', mtof(seq[s % 4] + 12), t, sp * 0.8, 0.028, L >= 2 ? 2600 : 1600, musicBus, 0.003); if (mLeadSend) { const x = ctx.createGain(); x.gain.value = 0.5; g.connect(x); x.connect(mLeadSend); } }
+            if (L >= 2) { if (s === 0 || s === 8 || (L >= 3 && (s === 4 || s === 12))) mKick(t, 0.95); if (s === 4 || s === 12) mSnare(t, 0.5, 0.6); mHat(t, s % 4 === 2 ? 0.08 : 0.04); }
+            if (L >= 2 && s % 2 === 0) mBass(ch.root + (s % 4 === 2 ? 12 : 0), t, sp * 1.7, 0.18, 700);
+            if (L === 1 && s === 0) mBass(ch.root, t, sp * 15, 0.14, 300, 'sine');
+            if (B.last && L >= 2 && s >= 12) mSnare(t, 0.15 + (s - 12) * 0.07, 0.3);
+            if (B.first && s === 0 && L >= 3) mCrash(t, 0.12);
+          },
+          // 팝펑크: 바쁜 킥 + 8분 파워코드(벌스는 뮤트, 후렴은 개방) + 8분 루트 베이스
+          punk(song, B, ch, s, t, sp) {
+            const L = B.lvl;
+            if (s === 0 || s === 6 || s === 8 || s === 10 || (L >= 3 && s === 14)) mKick(t, 0.85);
+            if (s === 4 || s === 12) mSnare(t, 0.45, 0.2);
+            if (s % 2 === 0) mHat(t, L >= 3 ? 0.11 : 0.08, L >= 3 && s % 4 === 2);
+            if (B.first && s === 0) mCrash(t, L >= 3 ? 0.15 : 0.09);
+            if (B.last && s >= 12) mSnare(t, 0.2 + (s - 12) * 0.08);
+            if (s % 2 === 0) mGuitar(ch.root, t, L >= 3 ? sp * 1.9 : sp * 0.8, L >= 3 ? 0.06 : 0.05, L >= 3 ? 3000 : 1500);
+            if (s % 2 === 0) mBass(ch.root, t, sp * 1.7, 0.17, 520);
+            if (L === 1 && s === 0) mPad(ch, t, sp * 16, 0.014, 1800);
+          },
+          // 리퀴드 드럼앤베이스: 브레이크비트 + 서브베이스 + 로즈 코드 + 빗소리 같은 셰이커
+          dnb(song, B, ch, s, t, sp) {
+            const L = B.lvl;
+            if (s === 0 || (s === 8 && B.chords.length > 1)) { ch.tones.forEach((n) => mEP(n, t, sp * 10, L >= 2 ? 0.045 : 0.07)); mEP(ch.root + 24, t, sp * 10, L >= 2 ? 0.03 : 0.05); }
+            if (s === 10 && L >= 2) ch.tones.forEach((n) => mEP(n, t, sp * 4, 0.025));
+            if (s === 0) mPad(ch, t, sp * 16, L >= 2 ? 0.01 : 0.024, 1200);
+            if (L < 2 && s === 0) mBass(ch.root, t, sp * 15, 0.16, 160, 'sine');
+            mShaker(t + (s % 2 ? sp * 0.1 : 0), (L >= 2 ? 0.05 : 0.03) * (s % 4 === 2 ? 1.4 : 1));
+            if (L >= 2) {
+              if (s === 0 || s === 10) mKick(t, 0.9);
+              if (s === 4 || s === 12) mSnare(t, 0.48, 0.35);
+              if (s === 7 || s === 15) mSnare(t, 0.1);
+              if (s % 2 === 0) mHat(t, s % 4 === 2 ? 0.07 : 0.035);
+              if (L >= 3 && s % 4 === 2) mNoise(t, 0.25, 'highpass', 5200, 0.7, 0.05);
+              if (s === 0) mBass(ch.root, t, sp * 7.5, 0.24, 180, 'sine');
+              if (s === 8) mBass(ch.root + (L >= 3 ? 7 : 0), t, sp * 6, 0.2, 200, 'sine');
+            }
+            if (B.first && s === 0 && L >= 3) mCrash(t, 0.1);
+          },
+          // 시티팝·트로피컬: 가벼운 킥 + 클랩·림 + 싱코페이션 옥타브 베이스 + 로즈 코드 + 스틸드럼
+          citypop(song, B, ch, s, t, sp) {
+            const L = B.lvl;
+            if (L >= 1 && (s === 0 || s === 8 || (L >= 3 && s === 11))) mKick(t, L >= 2 ? 0.75 : 0.5);
+            if (L >= 2 && (s === 4 || s === 12)) mClap(t, 0.2);
+            if (L >= 2 && (s === 14 || s === 7)) mRim(t, 0.12);
+            if (L >= 1) mShaker(t + (s % 2 ? sp * 0.12 : 0), s % 4 === 2 ? 0.07 : 0.035);
+            if (L >= 2 && (s === 6 || s === 14)) mHat(t, 0.08, true);
+            if (L >= 2) { const pat = { 0: 0, 3: 12, 6: 0, 8: 0, 10: 12, 11: 7, 14: 0 }; if (pat[s] !== undefined) mBass(ch.root + pat[s], t, sp * (s === 0 || s === 8 ? 1.6 : 0.9), 0.17, 900); }
+            else if (s === 0) mBass(ch.root, t, sp * 14, 0.14, 500, 'sine');
+            if (s === 0 || (s === 8 && B.chords.length > 1)) ch.tones.forEach((n) => mEP(n, t, sp * 7, 0.04));
+            if (L >= 2 && (s === 6 || s === 10) && B.chords.length === 1) ch.tones.forEach((n) => mEP(n + 12, t, sp * 2.5, 0.022));
+            if (L >= 3 && s === 0) mPad(ch, t, sp * 16, 0.012, 1800);
+            const steelOn = !B.lead ? [0, 3, 6, 8, 10, 13] : L >= 3 ? [3, 11] : [];
+            if (steelOn.includes(s)) mSteel(ch.all[1 + ((s >> 1) % (ch.all.length - 1))] + 12, t, B.lead ? 0.05 : 0.08);
+            if (B.first && s === 0 && L >= 3) mCrash(t, 0.08);
+          },
+          // 로파이: 스윙 붐뱁 + 따뜻한 사인 베이스 + 로즈 코드 + LP 잡음
+          lofi(song, B, ch, s, t, sp) {
+            const L = B.lvl;
+            if (s === 0 || (s === 8 && B.chords.length > 1)) ch.all.slice(1).forEach((n, k) => mEP(n, t + k * 0.012, sp * 12, 0.045));
+            if (L >= 3 && s === 0) mPad(ch, t, sp * 16, 0.01, 1400);
+            if (L >= 1) {
+              if (s === 0 || s === 7 || (L >= 3 && s === 10)) mKick(t, 0.8);
+              if (s === 4 || s === 12) { mSnare(t, 0.32, 0.4); mRim(t, 0.06); }
+              if (s % 2 === 0) mHat(t, s % 4 === 2 ? 0.06 : 0.035);
+            }
+            if (L >= 1 && (s === 0 || s === 8 || s === 14)) mBass(s === 14 ? ch.root + 7 : ch.root, t, sp * (s === 14 ? 1.8 : 5), 0.2, 260, 'sine');
+            if (Math.random() < 0.22) mNoise(t + Math.random() * sp, 0.012, 'highpass', 3000, 0.7, 0.025 + Math.random() * 0.03);
+          }
+        };
 
         function scheduleStep(song, step, t) {
           const sp = 60 / song.bpm / 4;            // 16분음표 길이
-          const bar = Math.floor(step / 16) % 8;
-          const s16 = step % 16;
-          const chord = song.chords[bar];
-          const root = chord[0];
-          const isVillage = song === SONGS.village, isSD = song === SONGS.seongdo;
-
-          if (isVillage) {
-            // 드럼: 포온더플로어 + 스네어 2·4박 + 8분 하이햇
-            if (s16 % 4 === 0) mKick(t);
-            if (s16 === 4 || s16 === 12) mSnare(t, 0.42);
-            if (s16 % 2 === 0) mNoise(t, s16 % 4 === 2 ? 0.1 : 0.035, 'highpass', 7500, 0.7, s16 % 4 === 2 ? 0.16 : 0.1);
-            if (s16 === 15) mNoise(t, 0.05, 'highpass', 7000, 0.7, 0.08);
-            // 베이스: 옥타브 펌핑 8분음표
-            if (s16 % 2 === 0) {
-              const n = root + ((s16 === 6 || s16 === 14) ? 12 : 0);
-              mVoice('sawtooth', mtof(n), t, sp * 1.8, 0.2, 520, musicBus, 0.004);
-              mVoice('sine', mtof(root - 12 + 12), t, sp * 1.8, 0.16, 300, musicBus, 0.004);
-            }
-            // 아르페지오 (16분)
-            const arpNote = chord[[0, 1, 2, 1][s16 % 4]] + 24;
-            mVoice('triangle', mtof(arpNote), t, sp * 0.9, 0.05, 3200, musicBus, 0.003);
-          } else if (isSD) {
-            // 성도고: 경쾌한 팝펑크 드럼 + 통통 튀는 베이스 + 오프비트 코드 + 종소리
-            if (s16 === 0 || s16 === 6 || s16 === 8 || s16 === 10) mKick(t, 0.85);
-            if (s16 === 4 || s16 === 12) mSnare(t, 0.4);
-            if (s16 % 2 === 0) mNoise(t, 0.035, 'highpass', 7800, 0.7, 0.1);
-            if (s16 === 14) mNoise(t, 0.12, 'highpass', 6500, 0.7, 0.12);
-            if (s16 % 2 === 0) {
-              const n = root + ((s16 === 6 || s16 === 14) ? 12 : 0);
-              mVoice('sawtooth', mtof(n), t, sp * 1.7, 0.17, 480, musicBus, 0.004);
-              mVoice('sine', mtof(root), t, sp * 1.7, 0.16, 280, musicBus, 0.004);
-            }
-            if (s16 === 2 || s16 === 6 || s16 === 10 || s16 === 14) chord.slice(1).forEach((n) => mVoice('square', mtof(n + 12), t, sp * 1.1, 0.026, 2200, musicBus, 0.003));
-            if (s16 % 2 === 1) mVoice('triangle', mtof(chord[((s16 >> 1) % 3) + 1] + 24), t, sp * 0.9, 0.04, 3000, musicBus, 0.003);
-            if (s16 === 0 && bar % 2 === 0) { const bn = mtof(chord[2] + 24); mVoice('sine', bn, t, sp * 4, 0.05, 6000, musicBus, 0.002); mVoice('sine', bn * 2.76, t, sp * 2, 0.015, 8000, musicBus, 0.002); }
-          } else {
-            // 노르테유: 묵직한 인더스트리얼 — 싱코페이션 킥, 클랩, 금속 타격
-            if (s16 === 0 || s16 === 4 || s16 === 8 || s16 === 10 || s16 === 12) mKick(t, 0.95);
-            if (s16 === 4 || s16 === 12) { mSnare(t, 0.5); mNoise(t, 0.1, 'bandpass', 1200, 1.2, 0.2); }
-            mNoise(t, 0.03, 'highpass', 8000, 0.7, s16 % 2 === 0 ? 0.08 : 0.05);
-            if (s16 === 6 || s16 === 14) {
-              // 프레스 기계 같은 쇠 울림
-              mVoice('square', 330, t, 0.1, 0.07, 2400, musicBus, 0.002);
-              mVoice('square', 497, t, 0.09, 0.05, 2400, musicBus, 0.002);
-              mNoise(t, 0.08, 'bandpass', 3200, 5, 0.12);
-            }
-            // 디스토션 베이스 (싱코페이션)
-            if ([0, 3, 6, 8, 10, 14].includes(s16)) {
-              const n = root + ((s16 === 10 || s16 === 14) ? 12 : 0);
-              const c = ctx;
-              const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(mtof(n), t);
-              const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(260, t + sp * 1.6);
-              const sh = c.createWaveShaper(); sh.curve = musicDist; sh.oversample = '2x';
-              const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + sp * 1.9);
-              o.connect(f); f.connect(sh); sh.connect(g); g.connect(musicBus); o.start(t); o.stop(t + sp * 2);
-              mVoice('sine', mtof(root), t, sp * 1.9, 0.2, 200, musicBus, 0.004);
-            }
-            // 코드 스탭
-            if (s16 === 2 || s16 === 11) {
-              chord.slice(1).forEach((n) => mVoice('sawtooth', mtof(n + 12), t, sp * 1.3, 0.035, 1800, musicBus, 0.004));
-            }
-          }
-
-          // 리드 (두 곡 공통 구조, 음색만 다름) + 에코 전송
-          song.lead[bar].forEach(([st, note, len]) => {
-            if (st !== s16) return;
-            const dur = sp * len * 0.95;
-            const type = (isVillage || isSD) ? 'square' : 'sawtooth';
-            const vol = isVillage ? 0.075 : isSD ? 0.062 : 0.06;
-            const cut = isVillage ? 3600 : isSD ? 3400 : 2600;
-            mVoice(type, mtof(note), t, dur, vol, cut, musicBus, 0.006);
-            mVoice(type, mtof(note) * 1.004, t, dur, vol * 0.6, cut, mLeadSend, 0.006);
-          });
+          const B = song.bars[Math.floor(step / 16) % song.bars.length];
+          const s = step % 16;
+          const ts = t + (song.swing && s % 2 ? sp * song.swing : 0); // 스윙: 뒷박 16분을 살짝 늦게
+          const ch = B.chords[B.chords.length > 1 && s >= 8 ? 1 : 0];
+          STYLES[song.style](song, B, ch, s, ts, sp);
+          if (B.lead) B.lead.forEach(([st, note, len]) => { if (st === s) mLead(song.lead, note, ts, sp * len * 0.95); });
         }
 
         function musicTick() {
@@ -1480,19 +1642,30 @@
           if (!musicNoise) {
             musicNoise = c.createBuffer(1, c.sampleRate, c.sampleRate);
             const d = musicNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-            musicDist = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; musicDist[i] = Math.tanh(x * 3.2); }
+            musicDist = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; musicDist[i] = Math.tanh(x * 3.2); } // 홀수 길이: 0 입력 → 정확히 0 (DC 누적 방지)
           }
-          if (!musicBus) { musicBus = c.createGain(); musicBus.gain.value = 0.0001; musicBus.connect(musicMaster); }
+          if (!musicBus) {
+            musicBus = c.createGain(); musicBus.gain.value = 0.0001;
+            const dcCut = c.createBiquadFilter(); dcCut.type = 'highpass'; dcCut.frequency.value = 22; musicBus.connect(dcCut); dcCut.connect(musicMaster); // 음악 버스 DC 차단
+            // 리버브: 2.2초 감쇠 잡음 임펄스 (스테레오)
+            const len = Math.floor(c.sampleRate * 2.2), ir = c.createBuffer(2, len, c.sampleRate);
+            for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+            const conv = c.createConvolver(); conv.buffer = ir; mRev = c.createGain(); mRev.gain.value = 0.55; mRev.connect(conv); conv.connect(musicBus);
+            // 사이드체인 펌핑 버스 (킥에 맞춰 패드가 숨쉬듯)
+            mPump = c.createGain(); mPump.gain.value = 1; mPump.connect(musicBus);
+          }
           mSong = SONGS[musicWanted];
+          mPumpOn = !!mSong.pump;
           // 리드 에코 (점8분 딜레이)
           mLeadSend = c.createGain(); mLeadSend.gain.value = 0.5;
           const dl = c.createDelay(1.0); dl.delayTime.value = (60 / mSong.bpm) * 0.75;
           const fb = c.createGain(); fb.gain.value = 0.32;
-          mLeadSend.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(musicBus);
+          const dlf = c.createBiquadFilter(); dlf.type = 'lowpass'; dlf.frequency.value = 3200;
+          mLeadSend.connect(dl); dl.connect(dlf); dlf.connect(fb); fb.connect(dl); dlf.connect(musicBus);
           mStep = 0; mNext = c.currentTime + 0.12;
           musicBus.gain.cancelScheduledValues(c.currentTime);
           musicBus.gain.setValueAtTime(0.0001, c.currentTime);
-          musicBus.gain.linearRampToValueAtTime(0.55, c.currentTime + 0.6);
+          musicBus.gain.linearRampToValueAtTime(0.55 * (mSong.gain || 1), c.currentTime + 0.6); // 곡별 음량 보정
           musicTimer = setInterval(musicTick, 25);
         }
 
@@ -5178,19 +5351,19 @@
         },
         wdc: {
           id: 'wdc', name: 'WDC 코리아 서킷', desc: '비가 쏟아지는 도심 호숫가 서킷 · 넓은 도로 양옆 잔디에 들어가면 속도가 66% 줄어들어요',
-          badgeRoad: 'WDC 서킷', badgeHigh: 'WDC 서킷', highY: 999, grassHw: WDC.curb, grassSlow: WDC.grassSlow, music: 'norteu',
+          badgeRoad: 'WDC 서킷', badgeHigh: 'WDC 서킷', highY: 999, grassHw: WDC.curb, grassSlow: WDC.grassSlow, music: 'wdc',
           root: wdcRoot, built: false, build: buildWdcWorld, updateEnv: (t) => wdcEnv(t), cpMin: 0.3, cpMax: 0.6
         },
         sunset: {
           id: 'sunset', name: '노을 해변 드라이브', desc: '돌아오지 않는 한 줄 코스! 마을의 직각 코너와 헤어핀 유턴, 끌기로 넘는 스위퍼를 지나 노을을 향해 뻗은 잔교 끝에서 결승', laps: 1, finishT: SB_FINISH_T,
-          badgeRoad: '노을 해변', badgeHigh: '노을 해변', highY: 999, music: 'village',
+          badgeRoad: '노을 해변', badgeHigh: '노을 해변', highY: 999, music: 'sunset',
           // 하이라이트: 코스 마지막(잔교 끝 결승 직전)에서 카메라가 천천히 뒤로·위로 빠지며 노을 쪽(side +1 = 진행방향 왼쪽)을 보여줌, 결승까지 유지
           highlight: { t0: SB_HL_T0, t1: 1.01, ramp: 0.025, rampOut: 0.01, side: 1 },
           root: sunsetRoot, built: false, build: buildSunsetWorld, updateEnv: (t) => sunsetEnv(t), cpMin: 0.3, cpMax: 0.6
         },
         practice: {
           id: 'practice', name: '연습모드', desc: '랩·기록 제한 없이 숲으로 둘러싸인 원형 아스팔트 광장을 자유롭게 달리며 드리프트와 부스터를 연습해요',
-          badgeRoad: '연습 트랙', badgeHigh: '연습 트랙', highY: 6, practice: true, music: 'village',
+          badgeRoad: '연습 트랙', badgeHigh: '연습 트랙', highY: 6, practice: true, music: 'practice',
           root: practiceRoot, built: false, build: buildPracticeWorld, updateEnv: (t) => practiceEnv(t), cpMin: 0.3, cpMax: 0.6
         }
       };
