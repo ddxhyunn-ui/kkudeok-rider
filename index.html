@@ -173,7 +173,7 @@
     .g-stats .gs-spd b { font-family:var(--font-display); font-weight:700; font-size:34px; line-height:1; color:var(--gsc); }
     .g-stats .gs-spd span { font-size:12px; font-weight:700; color:var(--muted); }
     .g-stats svg { display:block; width:100%; height:auto; margin-top:4px; overflow:visible; }
-    .g-stats .gs-rows { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-top:6px; }
+    .g-stats .gs-rows { display:grid; grid-template-columns:repeat(2, 1fr); gap:6px; margin-top:6px; }
     .g-stats .gs-row { display:flex; flex-direction:column; gap:3px; padding:7px 9px; border-radius:11px; background:rgba(255,255,255,.05); border:1px solid var(--line); }
     .g-stats .gs-row .k { font-size:10.5px; font-weight:700; color:var(--muted); }
     .g-stats .gs-row .v { display:flex; align-items:center; justify-content:space-between; gap:4px; font-family:var(--font-display); font-weight:700; font-size:14px; }
@@ -4777,10 +4777,11 @@
 
       // 탈것별 성능: 최고속도(속력) 민트 < 블레이드 < 파라곤9 / 부스터 성능 (바이크: 충전 +33%, 부스터 지속 2.1초, 부스터 가속 46, 보유 3칸)
       const VEH_STATS = {
-        kart: { maxSpeed: 51, charge: 1, nitroTime: 2.6, boostAccel: 42, maxBoost: 2 },
-        bike: { maxSpeed: 52.5, charge: 1.33, nitroTime: 2.1, boostAccel: 43.7, maxBoost: 3 },
+        // turn: 코너링(방향전환률 배율) — 파라곤9 > 골든 스톰 블레이드 > 민트 로드스터
+        kart: { maxSpeed: 51, charge: 1, nitroTime: 2.6, boostAccel: 42, maxBoost: 2, turn: 1.0 },
+        bike: { maxSpeed: 52.5, charge: 1.33, nitroTime: 2.1, boostAccel: 43.7, maxBoost: 3, turn: 1.04 },
         // 파라곤9: 게이지 충전 -11%, 부스터 지속·가속은 카트보다 소폭 상향
-        paragon9: { maxSpeed: 54, charge: 0.89, nitroTime: 2.9, boostAccel: 45, maxBoost: 2 }
+        paragon9: { maxSpeed: 54, charge: 0.89, nitroTime: 2.9, boostAccel: 45, maxBoost: 2, turn: 1.08 }
       };
       const vehStat = () => VEH_STATS[currentVehicle] || VEH_STATS.kart;
 
@@ -4790,10 +4791,10 @@
         const fmt = (n) => (Math.round(n * 10) / 10).toString();
         const rows = (st) => [
           { label: '속력', val: Math.round(st.maxSpeed * 3.8) + ' km/h', pct: st.maxSpeed * 3.8 / 230 },
+          { label: '코너링', val: Math.round((st.turn || 1) * 100) + '%', pct: ((st.turn || 1) - 0.85) / 0.3 },
           { label: '부스터 충전 속도', val: Math.round(st.charge * 100) + '%', pct: st.charge / 1.4 },
           { label: '부스터 지속 시간', val: fmt(st.nitroTime) + '초', pct: st.nitroTime / 3.2 },
-          { label: '부스터 가속', val: fmt(st.boostAccel), pct: st.boostAccel / 50 },
-          { label: '부스터 보유 칸수', val: st.maxBoost + '칸', seg: st.maxBoost }
+          { label: '부스터 가속', val: fmt(st.boostAccel), pct: st.boostAccel / 50 }
         ];
         const closeAll = () => document.querySelectorAll('.veh-card.info-open').forEach((c) => c.classList.remove('info-open'));
         document.querySelectorAll('.veh-card').forEach((card) => {
@@ -7048,21 +7049,21 @@
         document.querySelectorAll('.char-card').forEach((c) => c.classList.toggle('active', c.dataset.char === currentChar));
       })();
 
-      // 차고 카트 능력치 카드: 5각 레이더 차트(카트 전환 시 모핑) + 항목별 수치·다른 카트 대비 표시
+      // 차고 카트 능력치 카드: 5각 레이더 차트(속력·코너링·부스터 충전/지속/가속)(카트 전환 시 모핑) + 항목별 수치·다른 카트 대비 표시
       const garageStats = (() => {
         const el = document.getElementById('gStats');
         const INFO = { kart: { name: '민트 로드스터', type: 'BALANCE', c: '#5ce1ff' }, bike: { name: '골든 스톰 블레이드', type: 'BOOSTER', c: '#ffc93c' }, paragon9: { name: '파라곤9', type: 'SPEED', c: '#ff5a6e' } };
         const AX = [
           { k: '속력', f: (s) => s.maxSpeed, lo: 49, hi: 55, txt: (s) => Math.round(s.maxSpeed * 3.8) + ' km/h' },
+          { k: '코너링', f: (s) => s.turn || 1, lo: 0.97, hi: 1.1, txt: (s) => Math.round((s.turn || 1) * 100) + '%' },
           { k: '부스터 충전', f: (s) => s.charge, lo: 0.75, hi: 1.4, txt: (s) => Math.round(s.charge * 100) + '%' },
           { k: '부스터 지속', f: (s) => s.nitroTime, lo: 1.9, hi: 3.0, txt: (s) => s.nitroTime.toFixed(1) + '초' },
-          { k: '부스터 가속', f: (s) => s.boostAccel, lo: 40, hi: 46, txt: (s) => s.boostAccel.toFixed(1) },
-          { k: '보유 칸수', f: (s) => s.maxBoost, lo: 1, hi: 3, txt: (s) => s.maxBoost + '칸' }
+          { k: '부스터 가속', f: (s) => s.boostAccel, lo: 40, hi: 46, txt: (s) => s.boostAccel.toFixed(1) }
         ];
         const norm = (a, s) => Math.max(0.12, Math.min(1, 0.18 + 0.82 * (a.f(s) - a.lo) / (a.hi - a.lo)));
         const ids = Object.keys(VEH_STATS);
         const avg = (a) => ids.reduce((t, id) => t + a.f(VEH_STATS[id]), 0) / ids.length;
-        const CX = 130, CY = 104, R = 70, ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / 5, pt = (i, r) => [CX + Math.cos(ang(i)) * R * r, CY + Math.sin(ang(i)) * R * r];
+        const CX = 130, CY = 104, R = 70, ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / AX.length, pt = (i, r) => [CX + Math.cos(ang(i)) * R * r, CY + Math.sin(ang(i)) * R * r];
         let cur = AX.map(() => 0.12), anim = 0, shownId = null;
         const ring = (r) => AX.map((_, i) => pt(i, r).map((v) => v.toFixed(1)).join(',')).join(' ');
         function frame(id) {
@@ -7071,7 +7072,6 @@
           const labels = AX.map((a, i) => { const [x, y] = pt(i, 1.24); return '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="' + (Math.abs(x - CX) < 8 ? 'middle' : x > CX ? 'start' : 'end') + '" fill="rgba(244,247,251,.72)" font-size="10.5" font-weight="700" font-family="Noto Sans KR, sans-serif">' + a.k + '</text>'; }).join('');
           const rows = AX.slice(1).map((a) => {
             const v = a.f(st), m = avg(a), d = v - m, cls = Math.abs(d) < 1e-6 ? 'eq' : d > 0 ? 'up' : 'dn';
-            if (a.k === '보유 칸수') return '<div class="gs-row wide"><span class="k">' + a.k + '</span><span class="gs-pips">' + [1, 2, 3].map((n) => '<i class="' + (n <= v ? 'on' : '') + '"></i>').join('') + '</span></div>';
             return '<div class="gs-row"><span class="k">' + a.k + '</span><span class="v">' + a.txt(st) + '<span class="d ' + cls + '">' + (cls === 'eq' ? '평균' : cls === 'up' ? '▲' : '▼') + '</span></span></div>';
           }).join('');
           el.style.setProperty('--gsc', inf.c);
@@ -7801,7 +7801,7 @@
                   slideRatio = 0.34;
                 }
 
-                const dYaw = kart.driftDir * baseTurnRate * turnMult * speedFactor * dt * reverseSign;
+                const dYaw = kart.driftDir * baseTurnRate * turnMult * (vehStat().turn || 1) * speedFactor * dt * reverseSign;
                 kart.heading += dYaw;
                 if (!kart.isCutting) {
                   kart.driftAccumRad += Math.abs(dYaw);
@@ -7840,7 +7840,7 @@
             if (opp) { kart.afterDragTimer = 0; kart.afterDragCancelT = 0.4; }
           }
           const cancelBoost = kart.afterDragCancelT > 0 ? 1.3 : 1;
-          kart.heading += steerInput * normalTurnRate * cancelBoost * speedFactor * dt * reverseSign;
+          kart.heading += steerInput * normalTurnRate * (vehStat().turn || 1) * cancelBoost * speedFactor * dt * reverseSign;
           // 일반 드리프트 종료 직후 끌림: 처음엔 느리게, 끌림 시간이 끝나갈수록 원래 감쇠로 복귀
           let slipDecay = 10.0, slideDecay = 9.0, slipTarget = 0, slideTarget = 0;
           if (kart.afterDragCancelT > 0) {
