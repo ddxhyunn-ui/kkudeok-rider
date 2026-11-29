@@ -177,9 +177,32 @@
     .g-stats .gs-row { display:flex; flex-direction:column; gap:3px; padding:7px 9px; border-radius:11px; background:rgba(255,255,255,.05); border:1px solid var(--line); }
     .g-stats .gs-row .k { font-size:10.5px; font-weight:700; color:var(--muted); }
     .g-stats .gs-row .v { display:flex; align-items:center; justify-content:space-between; gap:4px; font-family:var(--font-display); font-weight:700; font-size:14px; }
-    .g-stats .gs-row .d { font-size:10px; font-weight:800; padding:1px 6px; border-radius:6px; }
+    .g-stats .gs-row .d, .g-stats .gs-vs .d { font-size:10px; font-weight:800; padding:1px 5px; border-radius:6px; margin-left:2px; }
+    .g-stats .gs-row .v { flex-wrap:wrap; justify-content:flex-start; }
+    .g-stats .to { color:var(--muted); font-size:11px; margin:0 1px; }
+    .g-stats .cv { opacity:.92; }
+    .g-stats .gs-vs { margin-left:auto; font-size:12px; font-weight:700; color:var(--muted); display:flex; align-items:center; gap:4px; }
+    .g-stats .gs-vs em { font-style:normal; font-family:var(--font-display); font-size:17px; }
+    .g-stats .gs-slot { display:flex; align-items:center; gap:6px; }
+    .g-stats .gs-legend { display:flex; flex-wrap:wrap; gap:6px 12px; margin-top:8px; font-size:11px; font-weight:700; color:var(--text); }
+    .g-stats .gs-legend span { display:inline-flex; align-items:center; gap:5px; }
+    .g-stats .gs-legend i { width:10px; height:10px; border-radius:3px; }
+    .g-stats .gs-legend .c i { opacity:.7; outline:1.5px dashed rgba(255,255,255,.6); outline-offset:1px; }
+    .g-stats .gs-legend .pick { color:var(--amber); }
+    .g-stats.cmp .gs-rows { grid-template-columns:1fr; gap:4px; }
+    .g-stats.cmp .gs-row { flex-direction:row; align-items:center; justify-content:space-between; padding:6px 10px; }
+    .g-stats.cmp .gs-row .v { flex-wrap:nowrap; font-size:13.5px; gap:3px; }
+    .g-stats.cmp svg { max-height:200px; }
+    .g-title-row { display:flex; align-items:center; gap:12px; margin-top:8px; }
+    .g-cmp-btn { padding:7px 14px; border-radius:12px; font-weight:800; font-size:13px; cursor:pointer; color:var(--text); background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.22); transition:background .15s; }
+    .g-cmp-btn:hover { background:rgba(255,255,255,.14); }
+    .g-cmp-btn.on { background:var(--amber); color:#1a1200; border-color:var(--amber); }
+    .garage .veh-card.is-base::after, .garage .veh-card.is-cmp::after { position:absolute; top:16px; left:16px; z-index:4; padding:3px 8px; border-radius:8px; font-size:11px; font-weight:800; }
+    .garage .veh-card.is-base::after { content:'기준'; background:var(--amber); color:#1a1200; }
+    .garage .veh-card.is-cmp::after { content:'비교'; background:#fff; color:#10131c; }
+    .garage .veh-card.is-cmp { border-color:#fff; border-style:dashed; }
     .g-stats .gs-row .d.up { color:#6ff3a8; background:rgba(52,240,138,.14); } .g-stats .gs-row .d.dn { color:#ff8a95; background:rgba(255,77,94,.14); } .g-stats .gs-row .d.eq { color:var(--muted); background:rgba(255,255,255,.07); }
-    .g-stats .gs-pips { display:flex; gap:3px; } .g-stats .gs-pips i { width:16px; height:7px; border-radius:2px; background:rgba(255,255,255,.14); transform:skewX(-14deg); } .g-stats .gs-pips i.on { background:var(--gsc); }
+    .g-stats .gs-pips { display:flex; gap:3px; } .g-stats .gs-pips i { width:16px; height:7px; border-radius:2px; background:rgba(255,255,255,.14); transform:skewX(-14deg); } .g-stats .gs-pips i.on { background:var(--pc, var(--gsc)); }
     .g-stats .gs-row.wide { grid-column:1 / -1; flex-direction:row; align-items:center; justify-content:space-between; }
     .garage .veh-info { display:none; }
     @media (max-width: 720px) and (orientation: portrait) { .g-stats { width:min(220px, 58%); padding:10px 12px; } .g-stats .gs-rows { display:none; } .g-stats .gs-spd b { font-size:26px; } }
@@ -646,7 +669,7 @@
           <button id="vehBackBtn" type="button" class="primary-btn g-ok">확인</button>
         </div>
         <div class="lbl mt-5" style="letter-spacing:.2em">GARAGE</div>
-        <h2 id="gTitle" class="font-display text-2xl sm:text-3xl font-bold mt-2">캐릭터 선택</h2>
+        <div class="g-title-row"><h2 id="gTitle" class="font-display text-2xl sm:text-3xl font-bold">캐릭터 선택</h2><button id="gCompareBtn" type="button" class="g-cmp-btn" aria-pressed="false" style="display:none">비교</button></div>
         <div class="g-list" data-panel="char">
           <button type="button" class="veh-card char-card" data-char="fox"><div class="vimg"><svg viewBox="0 0 160 120"><rect width="160" height="120" fill="#fff4e6"/><ellipse cx="80" cy="108" rx="44" ry="6" fill="#0001"/><path d="M42 52 L50 14 L72 40Z" fill="#f28a2e"/><path d="M118 52 L110 14 L88 40Z" fill="#f28a2e"/><path d="M48 46 L52 24 L64 40Z" fill="#fff4e6"/><path d="M112 46 L108 24 L96 40Z" fill="#fff4e6"/><path d="M46 22 L50 14 L54 20Z" fill="#3a2418"/><path d="M114 22 L110 14 L106 20Z" fill="#3a2418"/><ellipse cx="80" cy="64" rx="42" ry="38" fill="#f28a2e"/><path d="M40 70 Q80 112 120 70 Q104 92 80 92 Q56 92 40 70Z" fill="#fff4e6"/><ellipse cx="80" cy="80" rx="18" ry="12" fill="#fff4e6"/><ellipse cx="80" cy="76" rx="6" ry="4.5" fill="#111"/><ellipse cx="64" cy="58" rx="4.5" ry="6.5" fill="#111"/><ellipse cx="96" cy="58" rx="4.5" ry="6.5" fill="#111"/><circle cx="65.5" cy="55.5" r="1.6" fill="#fff"/><circle cx="97.5" cy="55.5" r="1.6" fill="#fff"/></svg></div><div class="vname">여우</div><div class="vsub">날렵한 주황빛 여우 · 살랑살랑 큰 꼬리</div></button>
           <button type="button" class="veh-card char-card" data-char="pig"><div class="vimg"><svg viewBox="0 0 160 120"><rect width="160" height="120" fill="#ffe8ee"/><ellipse cx="80" cy="108" rx="44" ry="6" fill="#0001"/><ellipse cx="80" cy="64" rx="44" ry="40" fill="#ffb3c4"/><path d="M42 40 L46 16 L68 30Z" fill="#ffb3c4" stroke="#e98aa2" stroke-width="2" stroke-linejoin="round"/><path d="M118 40 L114 16 L92 30Z" fill="#ffb3c4" stroke="#e98aa2" stroke-width="2" stroke-linejoin="round"/><path d="M48 34 L50 22 L60 30Z" fill="#d9708c"/><path d="M112 34 L110 22 L100 30Z" fill="#d9708c"/><ellipse cx="80" cy="76" rx="19" ry="14" fill="#ff98b0" stroke="#e98aa2" stroke-width="2"/><ellipse cx="73" cy="76" rx="3.4" ry="5.2" fill="#c2506e"/><ellipse cx="87" cy="76" rx="3.4" ry="5.2" fill="#c2506e"/><ellipse cx="62" cy="54" rx="4.5" ry="6" fill="#111"/><ellipse cx="98" cy="54" rx="4.5" ry="6" fill="#111"/><circle cx="63.5" cy="51.5" r="1.6" fill="#fff"/><circle cx="99.5" cy="51.5" r="1.6" fill="#fff"/><ellipse cx="52" cy="72" rx="8" ry="5" fill="#ff6f91" opacity=".45"/><ellipse cx="108" cy="72" rx="8" ry="5" fill="#ff6f91" opacity=".45"/></svg></div><div class="vname">돼지</div><div class="vsub">짧은 팔다리 · 돌돌 말린 꼬리</div></button>
@@ -4408,11 +4431,11 @@
         vehOpen = !!open;
         vehEl.style.zIndex = document.body.classList.contains('mp-screen') ? '50' : '';
         if (open) { ui.startMenu.style.opacity = '0'; ui.startMenu.style.pointerEvents = 'none'; vehEl.classList.remove('hidden'); vehEl.classList.add('flex'); }
-        else { vehEl.classList.add('hidden'); vehEl.classList.remove('flex'); setVehicle(currentVehicle); ui.startMenu.style.opacity = '1'; ui.startMenu.style.pointerEvents = ''; container.focus(); }
+        else { try { garageStats.exitCompare(); } catch (_) {} vehEl.classList.add('hidden'); vehEl.classList.remove('flex'); setVehicle(currentVehicle); ui.startMenu.style.opacity = '1'; ui.startMenu.style.pointerEvents = ''; container.focus(); }
       }
       document.getElementById('vehBtn').addEventListener('click', (e) => { e.stopPropagation(); if (race.phase === 'menu') showVehSelect(true); });
       document.getElementById('vehBackBtn').addEventListener('click', (e) => { e.stopPropagation(); showVehSelect(false); });
-      vehEl.querySelectorAll('.veh-card[data-veh]').forEach((c) => c.addEventListener('click', (e) => { e.stopPropagation(); setVehicle(c.dataset.veh); }));
+      vehEl.querySelectorAll('.veh-card[data-veh]').forEach((c) => c.addEventListener('click', (e) => { e.stopPropagation(); if (garageStats.onCardClick(c.dataset.veh)) return; setVehicle(c.dataset.veh); }));
 
       // --------------------------------------------------------------------------
       // 맵 선택 (메인 메뉴) & 맵 전환
@@ -7043,6 +7066,7 @@
           document.querySelectorAll('.g-list').forEach((l) => l.classList.toggle('hidden', l.dataset.panel !== t));
           title.textContent = t === 'char' ? '캐릭터 선택' : '카트바디 선택';
           garage3d.setTab(t);
+          if (t !== 'kart') garageStats.exitCompare();
           garageStats.update(true);
         }));
         document.querySelectorAll('.char-card').forEach((c) => c.addEventListener('click', (e) => { e.stopPropagation(); setChar(c.dataset.char); }));
@@ -7051,7 +7075,7 @@
 
       // 차고 카트 능력치 카드: 5각 레이더 차트(속력·코너링·부스터 충전/지속/가속)(카트 전환 시 모핑) + 항목별 수치·다른 카트 대비 표시
       const garageStats = (() => {
-        const el = document.getElementById('gStats');
+        const el = document.getElementById('gStats'), cmpBtn = document.getElementById('gCompareBtn');
         const INFO = { kart: { name: '민트 로드스터', type: 'BALANCE', c: '#5ce1ff' }, bike: { name: '골든 스톰 블레이드', type: 'BOOSTER', c: '#ffc93c' }, paragon9: { name: '파라곤9', type: 'SPEED', c: '#ff5a6e' } };
         const AX = [
           { k: '속력', f: (s) => s.maxSpeed, lo: 49, hi: 55, txt: (s) => Math.round(s.maxSpeed * 3.8) + ' km/h' },
@@ -7060,47 +7084,75 @@
           { k: '부스터 지속', f: (s) => s.nitroTime, lo: 1.9, hi: 3.0, txt: (s) => s.nitroTime.toFixed(1) + '초' },
           { k: '부스터 가속', f: (s) => s.boostAccel, lo: 40, hi: 46, txt: (s) => s.boostAccel.toFixed(1) }
         ];
+        const SLOT = { k: '부스터 칸수', f: (s) => s.maxBoost };
         const norm = (a, s) => Math.max(0.12, Math.min(1, 0.18 + 0.82 * (a.f(s) - a.lo) / (a.hi - a.lo)));
-        const ids = Object.keys(VEH_STATS);
-        const avg = (a) => ids.reduce((t, id) => t + a.f(VEH_STATS[id]), 0) / ids.length;
+        const ST = (id) => VEH_STATS[id] || VEH_STATS.kart, INF = (id) => INFO[id] || INFO.kart;
         const CX = 130, CY = 104, R = 70, ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / AX.length, pt = (i, r) => [CX + Math.cos(ang(i)) * R * r, CY + Math.sin(ang(i)) * R * r];
-        let cur = AX.map(() => 0.12), anim = 0, shownId = null;
         const ring = (r) => AX.map((_, i) => pt(i, r).map((v) => v.toFixed(1)).join(',')).join(' ');
-        function frame(id) {
-          const inf = INFO[id] || INFO.kart, st = VEH_STATS[id] || VEH_STATS.kart;
-          const others = ids.filter((x) => x !== id).map((x) => '<polygon class="gs-o" points="' + AX.map((a, i) => pt(i, norm(a, VEH_STATS[x])).map((v) => v.toFixed(1)).join(',')).join(' ') + '" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.2" stroke-dasharray="3 3"/>').join('');
+        const toPts = (arr) => arr.map((r, i) => pt(i, r).map((v) => v.toFixed(1)).join(',')).join(' ');
+        let cur = AX.map(() => 0.12), cmpCur = AX.map(() => 0.12), anim = 0, shownKey = '', cmpMode = false, cmpId = null;
+        // 비교 대상이 기준(현재 카트)보다 높으면 초록 ▲, 낮으면 빨강 ▼
+        const arrow = (base, other) => Math.abs(other - base) < 1e-6 ? '<span class="d eq">=</span>' : other > base ? '<span class="d up">▲</span>' : '<span class="d dn">▼</span>';
+        const pips = (n, col) => '<span class="gs-pips" style="--pc:' + col + '">' + [1, 2, 3].map((k) => '<i class="' + (k <= n ? 'on' : '') + '"></i>').join('') + '</span>';
+        function frame() {
+          const id = currentVehicle, inf = INF(id), st = ST(id), cmp = cmpId ? ST(cmpId) : null, cinf = cmpId ? INF(cmpId) : null;
           const labels = AX.map((a, i) => { const [x, y] = pt(i, 1.24); return '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="' + (Math.abs(x - CX) < 8 ? 'middle' : x > CX ? 'start' : 'end') + '" fill="rgba(244,247,251,.72)" font-size="10.5" font-weight="700" font-family="Noto Sans KR, sans-serif">' + a.k + '</text>'; }).join('');
           const rows = AX.slice(1).map((a) => {
-            const v = a.f(st), m = avg(a), d = v - m, cls = Math.abs(d) < 1e-6 ? 'eq' : d > 0 ? 'up' : 'dn';
-            return '<div class="gs-row"><span class="k">' + a.k + '</span><span class="v">' + a.txt(st) + '<span class="d ' + cls + '">' + (cls === 'eq' ? '평균' : cls === 'up' ? '▲' : '▼') + '</span></span></div>';
-          }).join('');
-          el.style.setProperty('--gsc', inf.c);
+            const v = cmp ? a.txt(st) + '<span class="to">→</span><span class="cv">' + a.txt(cmp) + '</span>' + arrow(a.f(st), a.f(cmp)) : a.txt(st);
+            return '<div class="gs-row"><span class="k">' + a.k + '</span><span class="v">' + v + '</span></div>';
+          }).join('') +
+            '<div class="gs-row wide"><span class="k">' + SLOT.k + '</span><span class="gs-slot">' + pips(SLOT.f(st), inf.c) +
+            (cmp ? '<span class="to">→</span>' + pips(SLOT.f(cmp), cinf.c) + arrow(SLOT.f(st), SLOT.f(cmp)) : '') + '</span></div>';
+          const legend = cmpMode ? '<div class="gs-legend">' + '<span><i style="background:' + inf.c + '"></i>' + inf.name + ' (기준)</span>' +
+            (cmp ? '<span class="c"><i style="background:' + cinf.c + '"></i>' + cinf.name + '</span>' : '<span class="pick">비교할 카트를 왼쪽에서 고르세요</span>') + '</div>' : '';
+          const spdCmp = cmp ? '<span class="gs-vs">vs <em style="color:' + cinf.c + '">' + Math.round(cmp.maxSpeed * 3.8) + '</em>' + arrow(st.maxSpeed, cmp.maxSpeed) + '</span>' : '';
+          el.style.setProperty('--gsc', inf.c); el.classList.toggle('cmp', !!cmp);
           el.innerHTML = '<div class="gs-top"><div class="gs-name">' + inf.name + '</div><span class="gs-type">' + inf.type + '</span></div>' +
-            '<div class="gs-spd"><b>' + Math.round(st.maxSpeed * 3.8) + '</b><span>km/h 최고속력</span></div>' +
+            '<div class="gs-spd"><b>' + Math.round(st.maxSpeed * 3.8) + '</b><span>km/h 최고속력</span>' + spdCmp + '</div>' + legend +
             '<svg viewBox="0 0 260 205" aria-hidden="true">' + [0.25, 0.5, 0.75, 1].map((r) => '<polygon points="' + ring(r) + '" fill="' + (r === 1 ? 'rgba(255,255,255,.04)' : 'none') + '" stroke="rgba(255,255,255,' + (r === 1 ? 0.28 : 0.12) + ')" stroke-width="1"/>').join('') +
             AX.map((_, i) => { const [x, y] = pt(i, 1); return '<line x1="' + CX + '" y1="' + CY + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="rgba(255,255,255,.12)"/>'; }).join('') +
-            others + '<polygon class="gs-me" fill="' + inf.c + '" fill-opacity=".28" stroke="' + inf.c + '" stroke-width="2.4" stroke-linejoin="round"/><g class="gs-dots"></g>' + labels + '</svg>' +
+            (cmp ? '<polygon class="gs-cmp" fill="' + cinf.c + '" fill-opacity=".2" stroke="' + cinf.c + '" stroke-opacity=".75" stroke-width="2" stroke-dasharray="5 3" stroke-linejoin="round"/>' : '') +
+            '<polygon class="gs-me" fill="' + inf.c + '" fill-opacity=".3" stroke="' + inf.c + '" stroke-width="2.4" stroke-linejoin="round"/><g class="gs-dots"></g>' + labels + '</svg>' +
             '<div class="gs-rows">' + rows + '</div>';
         }
         function draw() {
-          const poly = el.querySelector('.gs-me'), dots = el.querySelector('.gs-dots'); if (!poly) return;
-          const P = cur.map((r, i) => pt(i, r));
-          poly.setAttribute('points', P.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' '));
-          dots.innerHTML = P.map(([x, y]) => '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.4" fill="#fff" stroke="' + getComputedStyle(el).getPropertyValue('--gsc') + '" stroke-width="2"/>').join('');
+          const poly = el.querySelector('.gs-me'), dots = el.querySelector('.gs-dots'), cp = el.querySelector('.gs-cmp'); if (!poly) return;
+          poly.setAttribute('points', toPts(cur));
+          if (cp) cp.setAttribute('points', toPts(cmpCur));
+          const col = INF(currentVehicle).c;
+          dots.innerHTML = cur.map((r, i) => { const [x, y] = pt(i, r); return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.4" fill="#fff" stroke="' + col + '" stroke-width="2"/>'; }).join('');
+        }
+        function paintCards() {
+          document.querySelectorAll('.garage .veh-card[data-veh]').forEach((c) => {
+            c.classList.toggle('is-base', cmpMode && c.dataset.veh === currentVehicle);
+            c.classList.toggle('is-cmp', cmpMode && c.dataset.veh === cmpId);
+          });
+          if (cmpBtn) { cmpBtn.classList.toggle('on', cmpMode); cmpBtn.setAttribute('aria-pressed', String(cmpMode)); cmpBtn.textContent = cmpMode ? '비교 끄기' : '비교'; }
         }
         function update(force) {
           const show = !!document.querySelector('.g-tab.on[data-tab="kart"]');
           el.classList.toggle('show', show);
+          if (cmpBtn) cmpBtn.style.display = show ? '' : 'none';
+          paintCards();
           if (!show && !force) return;
-          const id = currentVehicle;
-          if (id === shownId && !force) return;
-          shownId = id; frame(id);
-          const from = cur.slice(), to = AX.map((a) => norm(a, VEH_STATS[id] || VEH_STATS.kart)), t0 = performance.now();
+          const key = currentVehicle + '|' + (cmpMode ? 1 : 0) + '|' + (cmpId || '');
+          if (key === shownKey && !force) return;
+          shownKey = key; frame();
+          const fromA = cur.slice(), fromB = cmpCur.slice(), toA = AX.map((a) => norm(a, ST(currentVehicle))), toB = cmpId ? AX.map((a) => norm(a, ST(cmpId))) : toA, t0 = performance.now();
           cancelAnimationFrame(anim);
-          const step = (now) => { const k = Math.min(1, (now - t0) / 380), e = 1 - Math.pow(1 - k, 3); cur = from.map((v, i) => v + (to[i] - v) * e); draw(); if (k < 1) anim = requestAnimationFrame(step); };
+          const step = (now) => { const k = Math.min(1, (now - t0) / 380), e = 1 - Math.pow(1 - k, 3); cur = fromA.map((v, i) => v + (toA[i] - v) * e); cmpCur = fromB.map((v, i) => v + (toB[i] - v) * e); draw(); if (k < 1) anim = requestAnimationFrame(step); };
           anim = requestAnimationFrame(step);
         }
-        return { update };
+        function setMode(on) { cmpMode = !!on; if (!cmpMode) cmpId = null; cmpCur = cur.slice(); update(true); }
+        if (cmpBtn) cmpBtn.addEventListener('click', (e) => { e.stopPropagation(); setMode(!cmpMode); });
+        // 비교 모드에서 카드 클릭 = 비교 대상 선택 (기준 카트는 그대로). 처리했으면 true
+        function onCardClick(id) {
+          if (!cmpMode) return false;
+          if (id === currentVehicle) return true;
+          if (cmpId !== id) cmpCur = cur.slice(); // 비교 그래프는 기준 모양에서 펼쳐지듯 등장
+          cmpId = cmpId === id ? null : id; update(true); return true;
+        }
+        return { update, onCardClick, exitCompare: () => { if (cmpMode) setMode(false); } };
       })();
 
       // --------------------------------------------------------------------------
