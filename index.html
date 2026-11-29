@@ -161,6 +161,29 @@
     .veh-row { display:flex; flex-direction:row; flex-wrap:nowrap; gap:12px; justify-content:safe center; width:100%; max-width:760px; overflow-x:auto; padding:4px; }
     .veh-row .veh-card { flex:1 0 170px; min-width:170px; max-width:240px; }
     .veh-card { position:relative; }
+    /* 차고: 카트 능력치 카드 (3D 미리보기 오른쪽 위, 카트 탭에서만) */
+    .g-stats { position:absolute; right:16px; top:16px; width:min(300px, 46%); padding:14px 16px 14px; border-radius:20px; pointer-events:none;
+      background:linear-gradient(160deg, rgba(20,28,46,.9), rgba(10,15,26,.92)); border:1px solid rgba(255,255,255,.14); box-shadow:0 14px 36px rgba(0,0,0,.4); backdrop-filter:blur(10px);
+      opacity:0; transform:translateY(-8px) scale(.97); transition:opacity .25s, transform .25s; }
+    .g-stats.show { opacity:1; transform:none; }
+    .g-stats .gs-top { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; }
+    .g-stats .gs-name { font-family:'Black Han Sans', 'Noto Sans KR', sans-serif; font-size:21px; line-height:1.05; color:#fff; transform:skewX(-8deg); transform-origin:left; text-shadow:2px 2px 0 #10213f; }
+    .g-stats .gs-type { font-size:10px; font-weight:800; letter-spacing:.14em; padding:4px 8px; border-radius:999px; background:var(--gsc); color:#10131c; white-space:nowrap; }
+    .g-stats .gs-spd { display:flex; align-items:baseline; gap:6px; margin-top:10px; }
+    .g-stats .gs-spd b { font-family:var(--font-display); font-weight:700; font-size:34px; line-height:1; color:var(--gsc); }
+    .g-stats .gs-spd span { font-size:12px; font-weight:700; color:var(--muted); }
+    .g-stats svg { display:block; width:100%; height:auto; margin-top:4px; overflow:visible; }
+    .g-stats .gs-rows { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-top:6px; }
+    .g-stats .gs-row { display:flex; flex-direction:column; gap:3px; padding:7px 9px; border-radius:11px; background:rgba(255,255,255,.05); border:1px solid var(--line); }
+    .g-stats .gs-row .k { font-size:10.5px; font-weight:700; color:var(--muted); }
+    .g-stats .gs-row .v { display:flex; align-items:center; justify-content:space-between; gap:4px; font-family:var(--font-display); font-weight:700; font-size:14px; }
+    .g-stats .gs-row .d { font-size:10px; font-weight:800; padding:1px 6px; border-radius:6px; }
+    .g-stats .gs-row .d.up { color:#6ff3a8; background:rgba(52,240,138,.14); } .g-stats .gs-row .d.dn { color:#ff8a95; background:rgba(255,77,94,.14); } .g-stats .gs-row .d.eq { color:var(--muted); background:rgba(255,255,255,.07); }
+    .g-stats .gs-pips { display:flex; gap:3px; } .g-stats .gs-pips i { width:16px; height:7px; border-radius:2px; background:rgba(255,255,255,.14); transform:skewX(-14deg); } .g-stats .gs-pips i.on { background:var(--gsc); }
+    .g-stats .gs-row.wide { grid-column:1 / -1; flex-direction:row; align-items:center; justify-content:space-between; }
+    .garage .veh-info { display:none; }
+    @media (max-width: 720px) and (orientation: portrait) { .g-stats { width:min(220px, 58%); padding:10px 12px; } .g-stats .gs-rows { display:none; } .g-stats .gs-spd b { font-size:26px; } }
+    @media (max-height: 520px) { .g-stats .gs-rows { display:none; } }
     /* 차고 (좌: 캐릭터/카트 목록, 우: 3D 미리보기) */
     .garage { display:none; background:transparent; }
     .garage.flex { display:grid; grid-template-columns:minmax(300px, 42%) 1fr; }
@@ -178,7 +201,7 @@
     #garageCanvas.drag { cursor:grabbing; }
     .g-cap { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); white-space:nowrap; padding:9px 18px; border-radius:999px; background:rgba(10,16,28,.82); font-weight:700; font-size:14px; pointer-events:none; }
     .g-dot { margin:0 8px; color:var(--muted); }
-    .g-hint { position:absolute; right:16px; top:14px; font-size:11px; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.6); pointer-events:none; }
+    .g-hint { position:absolute; left:16px; top:14px; font-size:11px; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.6); pointer-events:none; }
     @media (max-width: 720px) and (orientation: portrait) {
       .garage.flex { grid-template-columns:1fr; grid-template-rows:42% 1fr; }
       .g-right { order:-1; }
@@ -642,6 +665,7 @@
         <canvas id="garageCanvas" aria-label="캐릭터와 카트 3D 미리보기"></canvas>
         <div class="g-cap"><span id="gCapChar" class="amber">여우</span><span class="g-dot">·</span><span id="gCapKart">민트 로드스터 카트</span></div>
         <div class="g-hint">드래그해서 돌려보기</div>
+        <div id="gStats" class="g-stats" aria-live="polite"></div>
       </div>
     </div>
 
@@ -6263,6 +6287,7 @@
         try { localStorage.setItem('kkudeokVehicle', id); } catch (_) {}
         document.querySelectorAll('.veh-card[data-veh]').forEach((c) => c.classList.toggle('active', c.dataset.veh === id));
         try { mp.onVeh(id); } catch (_) {}
+        try { garageStats.update(); } catch (_) {}
       }
       try { setVehicle(localStorage.getItem('kkudeokVehicle') || 'kart'); } catch (_) { setVehicle('kart'); }
       // 멀티플레이 동기화 키: "탈것.캐릭터" (예: kart.pig)
@@ -7017,9 +7042,65 @@
           document.querySelectorAll('.g-list').forEach((l) => l.classList.toggle('hidden', l.dataset.panel !== t));
           title.textContent = t === 'char' ? '캐릭터 선택' : '카트바디 선택';
           garage3d.setTab(t);
+          garageStats.update(true);
         }));
         document.querySelectorAll('.char-card').forEach((c) => c.addEventListener('click', (e) => { e.stopPropagation(); setChar(c.dataset.char); }));
         document.querySelectorAll('.char-card').forEach((c) => c.classList.toggle('active', c.dataset.char === currentChar));
+      })();
+
+      // 차고 카트 능력치 카드: 5각 레이더 차트(카트 전환 시 모핑) + 항목별 수치·다른 카트 대비 표시
+      const garageStats = (() => {
+        const el = document.getElementById('gStats');
+        const INFO = { kart: { name: '민트 로드스터', type: 'BALANCE', c: '#5ce1ff' }, bike: { name: '골든 스톰 블레이드', type: 'BOOSTER', c: '#ffc93c' }, paragon9: { name: '파라곤9', type: 'SPEED', c: '#ff5a6e' } };
+        const AX = [
+          { k: '속력', f: (s) => s.maxSpeed, lo: 49, hi: 55, txt: (s) => Math.round(s.maxSpeed * 3.8) + ' km/h' },
+          { k: '부스터 충전', f: (s) => s.charge, lo: 0.75, hi: 1.4, txt: (s) => Math.round(s.charge * 100) + '%' },
+          { k: '부스터 지속', f: (s) => s.nitroTime, lo: 1.9, hi: 3.0, txt: (s) => s.nitroTime.toFixed(1) + '초' },
+          { k: '부스터 가속', f: (s) => s.boostAccel, lo: 40, hi: 46, txt: (s) => s.boostAccel.toFixed(1) },
+          { k: '보유 칸수', f: (s) => s.maxBoost, lo: 1, hi: 3, txt: (s) => s.maxBoost + '칸' }
+        ];
+        const norm = (a, s) => Math.max(0.12, Math.min(1, 0.18 + 0.82 * (a.f(s) - a.lo) / (a.hi - a.lo)));
+        const ids = Object.keys(VEH_STATS);
+        const avg = (a) => ids.reduce((t, id) => t + a.f(VEH_STATS[id]), 0) / ids.length;
+        const CX = 130, CY = 104, R = 70, ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / 5, pt = (i, r) => [CX + Math.cos(ang(i)) * R * r, CY + Math.sin(ang(i)) * R * r];
+        let cur = AX.map(() => 0.12), anim = 0, shownId = null;
+        const ring = (r) => AX.map((_, i) => pt(i, r).map((v) => v.toFixed(1)).join(',')).join(' ');
+        function frame(id) {
+          const inf = INFO[id] || INFO.kart, st = VEH_STATS[id] || VEH_STATS.kart;
+          const others = ids.filter((x) => x !== id).map((x) => '<polygon class="gs-o" points="' + AX.map((a, i) => pt(i, norm(a, VEH_STATS[x])).map((v) => v.toFixed(1)).join(',')).join(' ') + '" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.2" stroke-dasharray="3 3"/>').join('');
+          const labels = AX.map((a, i) => { const [x, y] = pt(i, 1.24); return '<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="' + (Math.abs(x - CX) < 8 ? 'middle' : x > CX ? 'start' : 'end') + '" fill="rgba(244,247,251,.72)" font-size="10.5" font-weight="700" font-family="Noto Sans KR, sans-serif">' + a.k + '</text>'; }).join('');
+          const rows = AX.slice(1).map((a) => {
+            const v = a.f(st), m = avg(a), d = v - m, cls = Math.abs(d) < 1e-6 ? 'eq' : d > 0 ? 'up' : 'dn';
+            if (a.k === '보유 칸수') return '<div class="gs-row wide"><span class="k">' + a.k + '</span><span class="gs-pips">' + [1, 2, 3].map((n) => '<i class="' + (n <= v ? 'on' : '') + '"></i>').join('') + '</span></div>';
+            return '<div class="gs-row"><span class="k">' + a.k + '</span><span class="v">' + a.txt(st) + '<span class="d ' + cls + '">' + (cls === 'eq' ? '평균' : cls === 'up' ? '▲' : '▼') + '</span></span></div>';
+          }).join('');
+          el.style.setProperty('--gsc', inf.c);
+          el.innerHTML = '<div class="gs-top"><div class="gs-name">' + inf.name + '</div><span class="gs-type">' + inf.type + '</span></div>' +
+            '<div class="gs-spd"><b>' + Math.round(st.maxSpeed * 3.8) + '</b><span>km/h 최고속력</span></div>' +
+            '<svg viewBox="0 0 260 205" aria-hidden="true">' + [0.25, 0.5, 0.75, 1].map((r) => '<polygon points="' + ring(r) + '" fill="' + (r === 1 ? 'rgba(255,255,255,.04)' : 'none') + '" stroke="rgba(255,255,255,' + (r === 1 ? 0.28 : 0.12) + ')" stroke-width="1"/>').join('') +
+            AX.map((_, i) => { const [x, y] = pt(i, 1); return '<line x1="' + CX + '" y1="' + CY + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="rgba(255,255,255,.12)"/>'; }).join('') +
+            others + '<polygon class="gs-me" fill="' + inf.c + '" fill-opacity=".28" stroke="' + inf.c + '" stroke-width="2.4" stroke-linejoin="round"/><g class="gs-dots"></g>' + labels + '</svg>' +
+            '<div class="gs-rows">' + rows + '</div>';
+        }
+        function draw() {
+          const poly = el.querySelector('.gs-me'), dots = el.querySelector('.gs-dots'); if (!poly) return;
+          const P = cur.map((r, i) => pt(i, r));
+          poly.setAttribute('points', P.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' '));
+          dots.innerHTML = P.map(([x, y]) => '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.4" fill="#fff" stroke="' + getComputedStyle(el).getPropertyValue('--gsc') + '" stroke-width="2"/>').join('');
+        }
+        function update(force) {
+          const show = !!document.querySelector('.g-tab.on[data-tab="kart"]');
+          el.classList.toggle('show', show);
+          if (!show && !force) return;
+          const id = currentVehicle;
+          if (id === shownId && !force) return;
+          shownId = id; frame(id);
+          const from = cur.slice(), to = AX.map((a) => norm(a, VEH_STATS[id] || VEH_STATS.kart)), t0 = performance.now();
+          cancelAnimationFrame(anim);
+          const step = (now) => { const k = Math.min(1, (now - t0) / 380), e = 1 - Math.pow(1 - k, 3); cur = from.map((v, i) => v + (to[i] - v) * e); draw(); if (k < 1) anim = requestAnimationFrame(step); };
+          anim = requestAnimationFrame(step);
+        }
+        return { update };
       })();
 
       // --------------------------------------------------------------------------
