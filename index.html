@@ -636,17 +636,11 @@
     @media (min-width: 640px) { #practiceGuideBtn { top: calc(20px + 88px * var(--ui-scale)); } }
     #touchToggle { bottom: calc(18px + 92px * var(--ui-scale) + 28px); }
     @media (min-width: 640px) { #touchToggle { bottom: calc(18px + 92px * var(--ui-scale) + 36px); } }
-    /* 맵 하이라이트 구간: 시네마틱 레터박스 + 자막 (주행 중 HUD 아래) */
+    /* 맵 하이라이트 구간: 시네마틱 레터박스 (주행 중 HUD 아래) */
     #hlCine { position: fixed; inset: 0; pointer-events: none; z-index: 5; --hl: 0; }
     #hlCine .hl-bar { position: absolute; left: 0; right: 0; height: 8.5vh; }
     #hlCine .hl-bar.top { top: 0; transform: translateY(calc((var(--hl) - 1) * 100%)); background: linear-gradient(180deg, rgba(18,8,26,.86), rgba(18,8,26,.62)); }
     #hlCine .hl-bar.bot { bottom: 0; transform: translateY(calc((1 - var(--hl)) * 100%)); background: linear-gradient(0deg, rgba(18,8,26,.86), rgba(18,8,26,.62)); }
-    #hlCine .hl-cap { position: absolute; left: 50%; bottom: 0; height: 8.5vh; display: flex; align-items: center; gap: .6em; white-space: nowrap;
-      transform: translate(-50%, calc((1 - var(--hl)) * 60%)); opacity: calc(var(--hl) * 1.6 - .6); font-family: "Chakra Petch", "Noto Sans KR", sans-serif; color: #ffe3c2; }
-    #hlCine .hl-cap b { font-weight: 700; letter-spacing: .32em; font-size: clamp(11px, 1.5vw, 16px); background: linear-gradient(90deg, #ffd36b, #ff8a8a, #c9a0ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    #hlCine .hl-cap i { font-style: normal; font-size: clamp(11px, 1.3vw, 14px); opacity: .85; }
-    #hlCine .hl-cap .hl-ln { width: clamp(18px, 4vw, 56px); height: 1px; background: linear-gradient(90deg, transparent, #ffc89a); }
-    #hlCine .hl-cap .hl-ln.r { transform: scaleX(-1); }
   </style>
 </head>
 <body class="in-menu">
@@ -4980,7 +4974,7 @@
                 c.strokeStyle = '#ffe3c2'; c.lineWidth = 8; c.strokeRect(10, 10, 1004, 172);
                 c.fillStyle = '#ffd36b'; c.beginPath(); c.arc(120, 118, 46, Math.PI, 0); c.fill(); c.fillRect(64, 118, 112, 6); c.fillRect(80, 132, 80, 5); c.fillRect(96, 144, 48, 4);
                 c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff6ee'; c.font = '700 84px "Chakra Petch", "Noto Sans KR", sans-serif'; c.fillText('SUNSET POINT', 560, 78);
-                c.fillStyle = '#ffe3c2'; c.font = '700 40px "Noto Sans KR", sans-serif'; c.fillText('노을 하이라이트 · 결승까지 마지막 직선!', 560, 146); tex.needsUpdate = true; };
+                c.fillStyle = '#ffe3c2'; c.font = '700 40px "Noto Sans KR", sans-serif'; c.fillText('결승까지 마지막 직선!', 560, 146); tex.needsUpdate = true; };
               const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4; draw();
               if (document.fonts && document.fonts.load) document.fonts.load('700 80px "Chakra Petch"').then(draw).catch(() => {});
               const sign = new THREE.Mesh(new THREE.PlaneGeometry(17, 3.2), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); sign.position.set(0, R - 2.7, 0.3); g.add(sign); // 그룹 +Z = 다가오는 카트 쪽 → 정면이 바로 보임
@@ -5123,7 +5117,7 @@
           id: 'sunset', name: '노을 해변 드라이브', desc: '노을 지는 바닷가를 단 한 바퀴! 해변 대로를 지나 해를 향해 뻗은 바다 위 나무 다리, 등대 곶과 바닷가 마을을 달려요', laps: 1,
           badgeRoad: '노을 해변', badgeHigh: '노을 해변', highY: 999, music: 'village',
           // 하이라이트: 마지막 코너 ~ 결승 직선에서 카메라가 천천히 뒤로·위로 빠지며 바다 쪽(side +1 = 진행방향 왼쪽) 노을을 보여줌
-          highlight: { t0: 0.9, t1: 0.997, ramp: 0.025, rampOut: 0.01, side: 1, title: 'SUNSET POINT', sub: '노을 하이라이트' },
+          highlight: { t0: 0.9, t1: 0.997, ramp: 0.025, rampOut: 0.01, side: 1 },
           root: sunsetRoot, built: false, build: buildSunsetWorld, updateEnv: (t) => sunsetEnv(t), cpMin: 0.3, cpMax: 0.6
         },
         practice: {
@@ -9583,11 +9577,10 @@
       let hlZoom = 0;     // 맵 하이라이트 구간 카메라 축소 보간값 (0~1)
       const hlUi = (() => {
         const el = document.createElement('div'); el.id = 'hlCine'; el.setAttribute('aria-hidden', 'true'); el.style.display = 'none';
-        el.innerHTML = '<div class="hl-bar top"></div><div class="hl-bar bot"></div><div class="hl-cap"><span class="hl-ln"></span><b></b><i></i><span class="hl-ln r"></span></div>';
+        el.innerHTML = '<div class="hl-bar top"></div><div class="hl-bar bot"></div>';
         (document.getElementById('gameContainer') || document.body).appendChild(el);
-        let last = -1, lastMap = '';
-        return (v, m) => {
-          if (m && m.highlight && lastMap !== m.id) { lastMap = m.id; el.querySelector('b').textContent = m.highlight.title || ''; el.querySelector('i').textContent = m.highlight.sub || ''; }
+        let last = -1;
+        return (v) => {
           const q = Math.round(v * 200) / 200; if (q === last) return; last = q;
           el.style.display = q > 0 ? '' : 'none'; el.style.setProperty('--hl', String(q));
         };
@@ -9612,7 +9605,7 @@
         }
         hlZoom += (hlTarget - hlZoom) * Math.min(1, dt * (hlTarget > hlZoom ? 1.6 : 3.2));
         if (hlZoom < 0.001) hlZoom = 0;
-        hlUi(hlZoom, hlMap);
+        hlUi(hlZoom);
         const targetFov = cfg.baseFov + (isBoosting ? 6 : 0) + (Math.abs(kart.speed) / kart.maxSpeed) * 4 + padCamZoom * 7 + hlZoom * (cfg.firstPerson ? 7 : 12);
         camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 7);
         camera.updateProjectionMatrix();
