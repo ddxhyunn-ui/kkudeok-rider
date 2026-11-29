@@ -620,8 +620,8 @@
           <div class="set-row"><span class="nm">모바일 키</span><button id="setTcEdit" type="button" class="glass rounded-xl px-4 py-2.5 text-sm cursor-pointer flex-1" style="font-weight:700">키 배치 편집</button></div>
           <div class="text-xs" style="color:var(--muted);margin:-2px 0 6px 108px">키를 드래그해 옮기고, 위쪽 슬라이더로 크기를 조절해요</div>
           <div class="set-sec">성능</div>
-          <div class="set-row"><span class="nm">저사양 모드</span><button id="setLow" type="button" class="set-toggle" aria-pressed="false">OFF</button></div>
-          <div class="text-xs" style="color:var(--muted);margin:-2px 0 6px 108px">그림자·구름·바닥 자갈을 없애고 해상도를 낮춰 버벅임을 줄여요</div>
+          <div class="set-row"><span class="nm">그래픽</span><div class="seg flex-1" id="setGfx" role="radiogroup" aria-label="그래픽 수준"><button type="button" data-g="0">저</button><button type="button" data-g="1">중</button><button type="button" data-g="2">고</button></div></div>
+          <div class="text-xs" style="color:var(--muted);margin:-2px 0 6px 108px"><span id="setGfxDesc"></span></div>
           <div class="set-sec">이펙트</div>
           <div class="set-row"><span class="nm">바람 효과</span><input id="setWind" type="range" min="0" max="100" step="1" value="50" aria-label="부스터 바람 효과 정도"><span id="setWindVal" class="val">100%</span></div>
           <div class="text-xs" style="color:var(--muted);margin:-2px 0 6px 108px">부스터 사용 시 생기는 흰색 직선</div>
@@ -972,12 +972,13 @@
       // 1. Web Audio API 합성 사운드 엔진 (외부 오디오 파일 없이 즉시 작동)
       // --------------------------------------------------------------------------
       // 사용자 설정 (0~1, 기본 1 = 기존 값 그대로). localStorage에 저장
-      const gameSettings = { music: 1, sfx: 1, wind: 0.5, cone: 1, ui: 1, low: 0, tc: null }; // ui: 화면 UI 크기 배율 (0.7~1.5)
+      const gameSettings = { music: 1, sfx: 1, wind: 0.5, cone: 1, ui: 1, low: 0, gfx: 1, tc: null }; // ui: 화면 UI 크기 배율 (0.7~1.5)
       try {
         const sv = JSON.parse(localStorage.getItem('kkudeokSettings') || '{}');
         ['music', 'sfx', 'wind', 'cone'].forEach((k) => { if (typeof sv[k] === 'number') gameSettings[k] = Math.min(1, Math.max(0, sv[k])); });
         if (typeof sv.ui === 'number') gameSettings.ui = Math.min(1.5, Math.max(0.7, sv.ui));
-        if (sv.low) gameSettings.low = 1; // 저사양 모드
+        if (sv.low) gameSettings.low = 1; // 저사양 모드 (구버전 저장값)
+        gameSettings.gfx = (sv.gfx === 0 || sv.gfx === 1 || sv.gfx === 2) ? sv.gfx : (sv.low ? 0 : 1); // 그래픽 수준 0 저 / 1 중 / 2 고
         if (sv.tc && typeof sv.tc === 'object') { // 모바일 키 배치 {id:{x,y,s}} (x,y = 화면 비율 중심좌표, s = 크기 배율)
           const tc = {}, cl = (v, a, b) => Math.min(b, Math.max(a, v));
           ['steer', 'gauge', 'instant', 'boost', 'drift', 'toggle'].forEach((id) => {
@@ -2147,7 +2148,7 @@
             c.setRGB(v * (0.95 + rnd() * 0.1), v, v * (0.9 + rnd() * 0.15));
             mesh.setColorAt(i, c);
           });
-          mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.frustumCulled = false;
+          mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.foliage = true;
           worldRoot.add(mesh);
         };
         mkInst(broadGeo, broad, true); mkInst(pineGeo, pine, true); mkInst(bushGeo, bush, false);
@@ -2219,7 +2220,7 @@
           roadGeo,
           new THREE.MeshLambertMaterial({ vertexColors: true })
         );
-        roadMesh.receiveShadow = true;
+        roadMesh.receiveShadow = true; roadMesh.userData.road = true;
         worldRoot.add(roadMesh);
 
         const deckGeo = new THREE.BufferGeometry();
@@ -3391,7 +3392,7 @@
           dirLight.target.position.set(kart.x, kart.y, kart.z);
           dirLight.position.set(kart.x + NORTEU_LIGHT.x * 320, kart.y + NORTEU_LIGHT.y * 320, kart.z + NORTEU_LIGHT.z * 320);
         };
-        road.receiveShadow = true;
+        road.receiveShadow = true; road.userData.road = true;
       }
 
       // ==========================================================================
@@ -3459,7 +3460,7 @@
         // 도로: 급경사 구간은 붉은 미끄럼방지 포장
         // 빌리지 맵 아스팔트처럼 은은한 줄무늬(번갈아 밝기) + 푸른빛 도는 짙은 회색
         const cumD = [0]; for (let i = 1; i <= n; i++) { const a = S[(i - 1) % n], b = S[i % n]; cumD.push(cumD[i - 1] + Math.hypot(b.x - a.x, b.z - a.z)); }
-        ribbon(-11, 11, 0.04, (s, i) => { if (s.y > 3 && s.y < 25.5 && Math.abs(s.ty) > 0.06) return [0.62, 0.27, 0.25]; const c = (Math.floor(cumD[((i % n) + n) % n] / 9) % 2 === 0) ? 0.24 : 0.21; return [c, c + 0.02, c + 0.05]; }, lam);
+        const seongdoRoad = ribbon(-11, 11, 0.04, (s, i) => { if (s.y > 3 && s.y < 25.5 && Math.abs(s.ty) > 0.06) return [0.62, 0.27, 0.25]; const c = (Math.floor(cumD[((i % n) + n) % n] / 9) % 2 === 0) ? 0.24 : 0.21; return [c, c + 0.02, c + 0.05]; }, lam); seongdoRoad.userData.road = true;
         // 도로 경계: 연석/방호벽 대신 자갈 바닥 + 작은 조약돌 (충돌 판정 wo: 13 은 그대로)
         const gravel = (s, i) => { const g = 0.40 + 0.07 * Math.sin(i * 1.7) + 0.035 * Math.sin(i * 5.3); return [g * 1.04, g * 0.98, g * 0.86]; };
         ribbon(-12.8, -11, 0.08, gravel, lam);
@@ -3588,7 +3589,7 @@
           if (i0 >= 0) { let acc = 0, next = 10, last = S[i0]; for (let k = i0; k < n && gl.length < 12; k++) { const q = S[k]; acc += Math.hypot(q.x - last.x, q.z - last.z); last = q; if (q.t >= 0.5 || q.y < 25) break; if (acc >= next) { next += 15; gl.push([q.x + q.nx * 18.5, q.z + q.nz * 18.5]); } } }
           const ginkgo = new THREE.InstancedMesh(gGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), gl.length), gm = new THREE.Matrix4(), gq = new THREE.Quaternion(), gup = new THREE.Vector3(0, 1, 0);
           gl.forEach(([x, z], k) => { const sc3 = 1.0 + rnd() * 0.25; gq.setFromAxisAngle(gup, rnd() * 6.28); gm.compose(new THREE.Vector3(x, HT(x, z) - 0.3, z), gq, new THREE.Vector3(sc3, sc3 * (0.95 + rnd() * 0.15), sc3)); ginkgo.setMatrixAt(k, gm); });
-          ginkgo.castShadow = true; ginkgo.frustumCulled = false; root.add(ginkgo);
+          ginkgo.castShadow = true; ginkgo.frustumCulled = false; ginkgo.userData.foliage = true; root.add(ginkgo);
         }
 
         // 건물 (대충): 시장길 상가 + 학교 본관 + 체육관 + 운동장
@@ -3671,7 +3672,7 @@
         }
         const trees = new THREE.InstancedMesh(pine, new THREE.MeshLambertMaterial({ vertexColors: true }), tl.length), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
         tl.forEach(([x, z], i) => { const sc2 = 0.8 + rnd() * 0.6; q.setFromAxisAngle(up, rnd() * 6.28); mm.compose(new THREE.Vector3(x, HT(x, z) - 0.3, z), q, new THREE.Vector3(sc2, sc2 * (0.9 + rnd() * 0.3), sc2)); trees.setMatrixAt(i, mm); });
-        trees.castShadow = true; trees.frustumCulled = false; root.add(trees);
+        trees.castShadow = true; trees.frustumCulled = false; trees.userData.foliage = true; root.add(trees);
 
         // ===== 성도고 디테일 장식: 학교 본관·체육관·운동장·가로등·정류장·시장길 상가 =====
         {
@@ -3680,7 +3681,7 @@
           const dTex = (txt, cw, ch, bgc, fgc, px) => { const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const t = cv.getContext('2d'); t.fillStyle = bgc; t.fillRect(0, 0, cw, ch); t.strokeStyle = fgc; t.lineWidth = 4; t.strokeRect(5, 5, cw - 10, ch - 10); t.fillStyle = fgc; t.font = 'bold ' + px + 'px Jua, "Noto Sans KR", sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillText(txt, cw / 2, ch / 2 + 3); return new THREE.CanvasTexture(cv); };
           const dSign = (txt, cw, ch, bgc, fgc, px, pw, ph) => new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: dTex(txt, cw, ch, bgc, fgc, px) }));
           const wpos = (cx, cz, yw, lx, lz) => [cx + lx * Math.cos(yw) + lz * Math.sin(yw), cz - lx * Math.sin(yw) + lz * Math.cos(yw)];
-          const inst = (geo, list, s0, sr, cast) => { const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), list.length), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), yv = new THREE.Vector3(0, 1, 0); list.forEach(([x, z, ry], k) => { qq.setFromAxisAngle(yv, ry === undefined ? rnd() * 6.28 : ry); const s5 = s0 + rnd() * sr; m4.compose(new THREE.Vector3(x, HT(x, z) - 0.2, z), qq, new THREE.Vector3(s5, s5, s5)); im.setMatrixAt(k, m4); }); im.castShadow = !!cast; im.frustumCulled = false; root.add(im); return im; };
+          const inst = (geo, list, s0, sr, cast) => { const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), list.length), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), yv = new THREE.Vector3(0, 1, 0); list.forEach(([x, z, ry], k) => { qq.setFromAxisAngle(yv, ry === undefined ? rnd() * 6.28 : ry); const s5 = s0 + rnd() * sr; m4.compose(new THREE.Vector3(x, HT(x, z) - 0.2, z), qq, new THREE.Vector3(s5, s5, s5)); im.setMatrixAt(k, m4); }); im.castShadow = !!cast; im.frustumCulled = false; im.userData.foliage = true; root.add(im); return im; };
           const trunk = { geo: new THREE.CylinderGeometry(0.4, 0.6, 5, 6), pos: [0, 2.5, 0], lo: C(0.23, 0.16, 0.11), hi: C(0.38, 0.27, 0.17) };
           const pk = (r, p) => ({ geo: new THREE.IcosahedronGeometry(r, 1), pos: p, lo: C(0.95, 0.6, 0.74), hi: C(1, 0.82, 0.9), jit: 0.2 });
           const cherryG = mergeParts([trunk, pk(3.6, [0, 7.4, 0]), pk(2.4, [2.4, 6, 0.8]), pk(2.2, [-2.2, 6.2, -0.8])]);
@@ -3903,7 +3904,7 @@
         g.fillStyle = '#ffb62e'; g.beginPath(); g.arc(0, 0, 3 * kpx, 0, P2); g.fill();                           // 중앙 표식
         const dtex = new THREE.CanvasTexture(cv); dtex.anisotropy = 8;
         const disc = new THREE.Mesh(new THREE.CircleGeometry(Rd, 160), new THREE.MeshLambertMaterial({ map: dtex }));
-        disc.rotation.x = -Math.PI / 2; disc.position.y = 0.05; disc.receiveShadow = true; root.add(disc);
+        disc.rotation.x = -Math.PI / 2; disc.position.y = 0.05; disc.receiveShadow = true; disc.userData.road = true; root.add(disc);
 
         // 원형 연석(빨강/흰색) + 방호벽 (벽 안쪽 면 = Rd = 충돌 판정 경계)
         const lam = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -3980,7 +3981,7 @@
             Q.setFromAxisAngle(UP, o.rot); M.compose(new THREE.Vector3(o.x, 0, o.z), Q, new THREE.Vector3(o.sx, o.sy, o.sz)); m.setMatrixAt(i, M);
             col.setRGB(o.t * (0.92 + rnd() * 0.16), o.t, o.t * (0.92 + rnd() * 0.16)); m.setColorAt(i, col);
           });
-          m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.frustumCulled = false; root.add(m);
+          m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.frustumCulled = false; m.userData.foliage = true; root.add(m);
         };
         inst(pineGeo, pines); inst(broadGeo, broads); inst(bushGeo, bushes);
       }
@@ -4436,7 +4437,188 @@
         }
       }
       // 저사양 모드: 그림자 끄기, 구름·자잘한 바닥 장식 숨기기, 해상도 1배 고정
+      // --------------------------------------------------------------------------
+      // 그래픽 수준: 0 저 / 1 중(기본, 기존 화면) / 2 고
+      //   고: 나뭇잎 흔들림(셰이더) + 트랙 근처 나무 잎사귀 디테일 + 떨어지는 잎 + 도로 광택 + 맵별 디테일, 그림자 해상도↑
+      // --------------------------------------------------------------------------
+      const gfxWind = { uWindT: { value: 0 }, uWind: { value: 0 } };
+      const gfxLevel = () => (gameSettings.gfx === 0 || gameSettings.gfx === 2 ? gameSettings.gfx : 1);
+      const f5 = (v) => Number(v).toFixed(5);
+      // 버텍스 셰이더에 바람 흔들림 주입. mode 'tree': 높이²에 비례해 휘청 + 잎 떨림 / 'leaf': 인스턴스 속성 aSw(진폭, 위상)로 나무와 같이 흔들리며 팔랑
+      function swayify(mat, o) {
+        const y0 = f5(o.y0 || 0), amp = f5(o.amp || 0), fl = f5(o.fl || 0);
+        mat.onBeforeCompile = (sh) => {
+          sh.uniforms.uWindT = gfxWind.uWindT; sh.uniforms.uWind = gfxWind.uWind;
+          const head = 'uniform float uWindT;\nuniform float uWind;\n' + (o.leaf ? 'attribute vec2 aSw;\n' : '');
+          const body = o.leaf
+            ? `
+              vec3 swL = vec3(0.0);
+              #ifdef USE_INSTANCING
+                swL = instanceMatrix[3].xyz;
+              #endif
+              float swT = uWindT;
+              transformed.x += sin(swT * 1.25 + aSw.y) * aSw.x * uWind;
+              transformed.z += cos(swT * 0.95 + aSw.y * 1.3) * aSw.x * 0.7 * uWind;
+              transformed += objectNormal * sin(swT * 7.0 + swL.x * 3.1 + swL.y * 5.7 + swL.z * 2.3) * ${fl} * uWind;`
+            : `
+              float swH = max(0.0, position.y - ${y0});
+              vec3 swO = vec3(0.0);
+              #ifdef USE_INSTANCING
+                swO = instanceMatrix[3].xyz;
+              #endif
+              vec4 swW = modelMatrix * vec4(swO, 1.0);
+              float swP = swW.x * 0.045 + swW.z * 0.06;
+              float swA = uWind * ${amp} * swH * swH;
+              transformed.x += sin(uWindT * 1.25 + swP) * swA;
+              transformed.z += cos(uWindT * 0.95 + swP * 1.3) * swA * 0.7;
+              transformed += objectNormal * sin(uWindT * 4.5 + position.x * 1.3 + position.z * 1.7 + swP * 3.0) * uWind * ${fl} * min(swH * 0.3, 1.0);`;
+          sh.vertexShader = head + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + body);
+        };
+        mat.customProgramCacheKey = () => 'sway|' + (o.leaf ? 'L' : 'T') + y0 + '|' + amp + '|' + fl;
+        mat.needsUpdate = true;
+        return mat;
+      }
+      const swPhase = (x, z) => x * 0.045 + z * 0.06;
+      // 잎사귀 한 장 (마름모꼴, 양면)
+      const leafGeo = (() => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0.2, 0.28, 0, 0, 0.75, 0, -0.2, 0.28, 0], 3));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+        g.setIndex([0, 1, 2, 0, 2, 3]); return g;
+      })();
+      // 풀 포기 (가는 잎 5장, 아래 짙고 위 밝은 초록)
+      const grassGeo = (() => {
+        const P = [], C = [], I = []; const lo = [0.16, 0.3, 0.1], hi = [0.5, 0.72, 0.28];
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 + 0.3, h = 0.7 + (k % 3) * 0.22, w = 0.09, lean = 0.22 + (k % 2) * 0.12;
+          const cx = Math.cos(a), cz = Math.sin(a), b = P.length / 3;
+          P.push(-w * cz, 0, w * cx, w * cz, 0, -w * cx, cx * lean, h, cz * lean); C.push(...lo, ...lo, ...hi); I.push(b, b + 1, b + 2);
+        }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+      })();
+
+      // 맵이 처음 만들어질 때 한 번: '고' 전용 디테일 그룹을 만들어 둠 (중/저에서는 숨김)
+      const gfxMapFx = {}; // id -> { group, update(dt) }
+      function buildHighDetail(id, root) {
+        if (gfxMapFx[id]) return gfxMapFx[id];
+        const group = new THREE.Group(); group.userData.highOnly = true; group.visible = false; root.add(group);
+        const rnd = mulberry32(4040 + id.length * 17), S = sampledTrack, pts = S.filter((_, i) => i % 4 === 0);
+        const isPractice = !!(MAPS[id] && MAPS[id].practice), disc = isPractice && S[0] && S[0].disc;
+        const dTrack = (x, z) => { if (disc) return Math.max(0, Math.hypot(x, z) - disc); let m = 1e9; for (const q of pts) { const d = (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z); if (d < m) m = d; } return Math.sqrt(m); };
+        const fxs = [];
+        // ---- 1) 나무: 흔들림 셰이더 + 트랙 근처 나무 잎 디테일
+        const canopies = [], M4 = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3();
+        root.traverse((o) => {
+          if (!o.isInstancedMesh || !o.userData.foliage) return;
+          const geo = o.geometry; if (!geo.boundingBox) geo.computeBoundingBox();
+          const bb = geo.boundingBox, h = Math.max(0.5, bb.max.y), w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
+          const topDisp = Math.min(0.55, Math.max(0.14, h * 0.035)), amp = topDisp / (h * h);
+          o.material = swayify(o.material.clone(), { y0: Math.min(1.5, h * 0.2), amp, fl: h > 6 ? 0.06 : 0.035 });
+          // 수관 색: 위쪽 정점들의 평균 색
+          const col = geo.getAttribute('color'), pos = geo.getAttribute('position'), cc = new THREE.Color(0, 0, 0); let cn = 0;
+          if (col) for (let i = 0; i < pos.count; i++) if (pos.getY(i) > h * 0.55) { cc.r += col.getX(i); cc.g += col.getY(i); cc.b += col.getZ(i); cn++; }
+          if (cn) cc.multiplyScalar(1 / cn); else cc.setRGB(0.3, 0.5, 0.2);
+          for (let i = 0; i < o.count; i++) {
+            o.getMatrixAt(i, M4); M4.decompose(P, Q, Sc);
+            if (dTrack(P.x, P.z) > (isPractice ? 45 : 62)) continue;
+            canopies.push({ x: P.x, y: P.y, z: P.z, cy: h * 0.66 * Sc.y, r: w * 0.4 * Sc.x, sx: Sc.x, sy: Sc.y, amp, col: cc, ph: swPhase(P.x, P.z) });
+          }
+        });
+        if (canopies.length) {
+          let total = 0; canopies.forEach((c) => { c.n = Math.max(18, Math.min(130, Math.round(c.r * c.r * 2.4))); total += c.n; });
+          const lg = leafGeo.clone(), sw = new Float32Array(total * 2);
+          const leaves = new THREE.InstancedMesh(lg, swayify(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { leaf: true, fl: 0.1 }), total);
+          const D = new THREE.Object3D(), lc = new THREE.Color(); let k = 0;
+          canopies.forEach((c) => {
+            for (let j = 0; j < c.n; j++, k++) {
+              const u = rnd() * 1.7 - 0.7, th = rnd() * Math.PI * 2, sq = Math.sqrt(1 - u * u), rr = c.r * (1.0 + rnd() * 0.2);
+              const dx = sq * Math.cos(th) * rr, dy = u * rr * 0.85, dz = sq * Math.sin(th) * rr;
+              D.position.set(c.x + dx, c.y + c.cy + dy, c.z + dz);
+              D.rotation.set(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28); D.scale.setScalar((1.2 + rnd() * 0.8) * Math.max(0.8, c.sx));
+              D.updateMatrix(); leaves.setMatrixAt(k, D.matrix);
+              const v = 1.0 + rnd() * 0.55; lc.copy(c.col).multiplyScalar(v); lc.r = Math.min(1, lc.r * (0.95 + rnd() * 0.1)); leaves.setColorAt(k, lc);
+              const hLocal = (c.cy + dy) / c.sy; sw[k * 2] = c.amp * hLocal * hLocal * c.sx; sw[k * 2 + 1] = c.ph;
+            }
+          });
+          lg.setAttribute('aSw', new THREE.InstancedBufferAttribute(sw, 2));
+          leaves.castShadow = false; leaves.receiveShadow = true; leaves.frustumCulled = false; group.add(leaves);
+          // ---- 2) 떨어지는 잎 (수관 색 그대로: 초록 잎 · 노란 은행잎 · 분홍 벚꽃잎)
+          const FN = Math.min(220, 40 + canopies.length * 2), fall = new THREE.InstancedMesh(leafGeo, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), FN), fp = [];
+          const spawn = (f, first) => { const c = canopies[(rnd() * canopies.length) | 0]; f.c = c; f.x = c.x + (rnd() - 0.5) * c.r * 1.6; f.z = c.z + (rnd() - 0.5) * c.r * 1.6; f.y = c.y + c.cy + (first ? (rnd() - 0.7) * c.cy : 0); f.g = c.y; f.v = 0.9 + rnd() * 0.8; f.ph = rnd() * 6.28; f.s = 0.7 + rnd() * 0.5; };
+          for (let i = 0; i < FN; i++) { const f = {}; spawn(f, true); fp.push(f); lc.copy(f.c.col).multiplyScalar(0.85 + rnd() * 0.4); fall.setColorAt(i, lc); }
+          fall.frustumCulled = false; group.add(fall);
+          fxs.push((dt, t) => {
+            fp.forEach((f, i) => {
+              f.y -= f.v * dt; f.x += Math.sin(t * 1.6 + f.ph) * 0.9 * dt + 0.35 * dt; f.z += Math.cos(t * 1.3 + f.ph) * 0.6 * dt;
+              if (f.y < f.g + 0.05) spawn(f, false);
+              D.position.set(f.x, f.y, f.z); D.rotation.set(t * 2.2 + f.ph, t * 1.7 + f.ph * 2, Math.sin(t * 3 + f.ph)); D.scale.setScalar(f.s); D.updateMatrix(); fall.setMatrixAt(i, D.matrix);
+            });
+            fall.instanceMatrix.needsUpdate = true;
+          });
+        }
+        // ---- 3) 트랙 가장자리 풀 포기 (우주 맵 제외)
+        if (id !== 'norteu') {
+          const gl = [];
+          if (disc) {
+            for (let i = 0; i < 2600; i++) { const a = rnd() * 6.283, r = disc + 1.5 + rnd() * 9; gl.push([Math.cos(a) * r, 0, Math.sin(a) * r]); }
+          } else {
+            for (let i = 0; i < S.length; i += 1) {
+              const s = S[i]; if (id === 'village' && s.y > 1.2) continue;
+              for (const sd of [-1, 1]) for (let r = 0; r < 2; r++) {
+                const off = s.wo + 1.2 + rnd() * 7, al = (rnd() - 0.5) * 3;
+                gl.push([s.x + s.nx * off * sd + s.tx * al, s.y, s.z + s.nz * off * sd + s.tz * al]);
+              }
+            }
+          }
+          const grass = new THREE.InstancedMesh(grassGeo, swayify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { y0: 0, amp: 0.18, fl: 0.02 }), gl.length);
+          const D = new THREE.Object3D(), gc = new THREE.Color();
+          gl.forEach(([x, y, z], i) => { D.position.set(x, y - 0.02, z); D.rotation.set(0, rnd() * 6.28, 0); const sc = 0.8 + rnd() * 0.9; D.scale.set(sc, sc * (0.8 + rnd() * 0.6), sc); D.updateMatrix(); grass.setMatrixAt(i, D.matrix); const v = 0.8 + rnd() * 0.35; gc.setRGB(v * (0.9 + rnd() * 0.2), v, v * 0.9); grass.setColorAt(i, gc); });
+          grass.frustumCulled = false; grass.receiveShadow = true; group.add(grass);
+        }
+        // ---- 4) 노르테유(우주): 트랙 주변을 떠다니며 반짝이는 빛 입자
+        if (id === 'norteu') {
+          const MN = 700, mp = new Float32Array(MN * 3), mc = new Float32Array(MN * 3), base = [], pal = [[0.36, 0.88, 1], [1, 0.42, 0.85], [0.7, 0.55, 1], [1, 0.95, 0.6]];
+          for (let i = 0; i < MN; i++) { const s = S[(rnd() * S.length) | 0], sd = rnd() < 0.5 ? -1 : 1, off = s.wo + 2 + rnd() * 30; base.push({ x: s.x + s.nx * off * sd, y: s.y + 1 + rnd() * 16, z: s.z + s.nz * off * sd, ph: rnd() * 6.28, sp: 0.6 + rnd() * 1.4, c: pal[i % 4] }); }
+          const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); mg.setAttribute('color', new THREE.BufferAttribute(mc, 3));
+          const motes = new THREE.Points(mg, new THREE.PointsMaterial({ size: 0.55, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+          motes.frustumCulled = false; group.add(motes);
+          fxs.push((dt, t) => {
+            base.forEach((b, i) => { mp[i * 3] = b.x + Math.sin(t * 0.3 * b.sp + b.ph) * 1.5; mp[i * 3 + 1] = b.y + Math.sin(t * 0.5 * b.sp + b.ph * 2) * 1.2; mp[i * 3 + 2] = b.z + Math.cos(t * 0.27 * b.sp + b.ph) * 1.5;
+              const tw = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.4 * b.sp + b.ph * 3)); mc[i * 3] = b.c[0] * tw; mc[i * 3 + 1] = b.c[1] * tw; mc[i * 3 + 2] = b.c[2] * tw; });
+            mg.attributes.position.needsUpdate = true; mg.attributes.color.needsUpdate = true;
+          });
+        }
+        // ---- 5) 도로 광택: 같은 텍스처/색으로 반사광(스펙큘러) 있는 재질을 준비
+        root.traverse((o) => {
+          if (!o.isMesh || !o.userData.road || o.userData.matMid) return;
+          const m0 = o.material;
+          o.userData.matMid = m0;
+          o.userData.matHigh = new THREE.MeshPhongMaterial({ color: m0.color, map: m0.map || null, vertexColors: m0.vertexColors, side: m0.side,
+            emissive: m0.emissive || new THREE.Color(0), emissiveMap: m0.emissiveMap || null, emissiveIntensity: m0.emissiveIntensity === undefined ? 1 : m0.emissiveIntensity,
+            shininess: id === 'norteu' ? 120 : 150, specular: id === 'norteu' ? 0x323c54 : 0x1c1f26 });
+        });
+        return (gfxMapFx[id] = { group, root, fxs });
+      }
+      function gfxTick(dt) {
+        if (gfxLevel() !== 2) return;
+        gfxWind.uWindT.value += dt;
+        const fx = gfxMapFx[currentMapId]; if (fx) fx.fxs.forEach((f) => f(dt, gfxWind.uWindT.value));
+      }
+      let gfxShadowSize = 0;
+      function applyGfx() {
+        const lv = gfxLevel(), hi = lv === 2;
+        gameSettings.low = lv === 0 ? 1 : 0;
+        if (hi && MAPS[currentMapId] && MAPS[currentMapId].built) buildHighDetail(currentMapId, MAPS[currentMapId].root);
+        gfxWind.uWind.value = hi ? 1 : 0;
+        const sz = hi ? 4096 : 2048;
+        if (sz !== gfxShadowSize) { gfxShadowSize = sz; dirLight.shadow.mapSize.set(sz, sz); if (dirLight.shadow.map) { dirLight.shadow.map.dispose(); dirLight.shadow.map = null; } }
+        Object.keys(gfxMapFx).forEach((k) => {
+          const fx = gfxMapFx[k]; fx.group.visible = hi;
+          fx.root.traverse((o) => { if (o.userData && o.userData.matMid) o.material = hi ? o.userData.matHigh : o.userData.matMid; });
+        });
+      }
       function applyLowSpec() {
+        applyGfx();
         const low = !!gameSettings.low;
         const shadowChanged = renderer.shadowMap.enabled === low;
         renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio || 1, 2));
@@ -8273,6 +8455,7 @@
 
         syncAutoAccel();
         updatePhysics(dt);
+        gfxTick(dt);
         puddleFx.update(dt);
         syncKartVisuals();
         {
@@ -8318,10 +8501,11 @@
       bind('music', 'setMusic', 'setMusicVal', (v) => K.audio.setMusicVolume(v));
       bind('sfx', 'setSfx', 'setSfxVal', (v) => K.audio.setSfxVolume(v), () => { try { K.audio.playBoosterReady(); } catch (_) {} });
       bind('ui', 'setUi', 'setUiVal', (v) => document.documentElement.style.setProperty('--ui-scale', String(v)));
-      const lowBtn = document.getElementById('setLow');
-      const paintLow = () => { const on = !!K.gameSettings.low; lowBtn.textContent = on ? 'ON' : 'OFF'; lowBtn.classList.toggle('on', on); lowBtn.setAttribute('aria-pressed', String(on)); };
-      paintLow();
-      lowBtn.addEventListener('click', () => { K.gameSettings.low = K.gameSettings.low ? 0 : 1; paintLow(); K.saveSettings(); try { K.applyLowSpec(); } catch (_) {} });
+      const gfxSeg = document.getElementById('setGfx'), gfxDesc = document.getElementById('setGfxDesc');
+      const GFX_DESC = ['그림자·구름·바닥 자갈을 없애고 해상도를 낮춰 버벅임을 줄여요', '기본 그래픽이에요', '흔들리는 나뭇잎·떨어지는 잎·풀·도로 광택·선명한 그림자 (고사양 기기 권장)'];
+      const paintGfx = () => { const g = K.gameSettings.gfx === 0 || K.gameSettings.gfx === 2 ? K.gameSettings.gfx : 1; [...gfxSeg.children].forEach((b) => { const on = +b.dataset.g === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); gfxDesc.textContent = GFX_DESC[g]; };
+      paintGfx();
+      gfxSeg.addEventListener('click', (e) => { const b = e.target.closest('button[data-g]'); if (!b) return; K.gameSettings.gfx = +b.dataset.g; K.gameSettings.low = K.gameSettings.gfx === 0 ? 1 : 0; paintGfx(); K.saveSettings(); try { K.applyLowSpec(); } catch (_) {} });
       bind('wind', 'setWind', 'setWindVal');
       bind('cone', 'setCone', 'setConeVal');
       // 모든 랭크 초기화 (실수 방지: 3초 안에 한 번 더 누르면 실행)
@@ -8461,7 +8645,7 @@
         return B.classList.contains('in-menu') && !B.classList.contains('mp-screen') && !B.classList.contains('tc-edit') && !sm.classList.contains('open')
           && sMenu && sMenu.style.display !== 'none' && sMenu.style.opacity !== '0';
       };
-      function menuTip() { if (K.gameSettings.low || !menuTipOk()) return; showTip('menu', G('settingsBtn'), '저사양 모드를 켜보세요!', ['right', 'below', 'above'], 5000); }
+      function menuTip() { if (K.gameSettings.gfx === 0 || !menuTipOk()) return; showTip('menu', G('settingsBtn'), '버벅이면 그래픽을 낮춰보세요!', ['right', 'below', 'above'], 5000); }
       G('settingsBtn').addEventListener('click', () => hideTip('menu'));
       // 메인메뉴의 다른 버튼(타임어택/멀티/차고/도움말 등)을 눌러도 팝업 닫기
       document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button, [role="button"]')) hideTip('menu'); }, true);
