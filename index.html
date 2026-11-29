@@ -308,6 +308,8 @@
     .pz-key { min-width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:#10213f; color:#fff; font-family:var(--font-display); font-weight:700; font-size:16px; }
     .pz-sub .mm-in { font-size:14px; }
     .pz-btns.solo .pz-sub { grid-column:1 / -1; }
+    .pz-btns > button { transition: box-shadow .12s, transform .12s; }
+    .pz-btns > button.pz-sel { box-shadow: 0 0 0 3px #ffd36b, 0 0 20px rgba(255,211,107,.55); transform: translateY(-2px) scale(1.02); outline: none; }
     /* 파티 찾기 로비 */
     .lb { display:flex; flex-direction:column; width:100%; max-width:1100px; flex:1; min-height:0; padding:22px clamp(16px, 4vw, 40px) 14px; }
     .lb-head { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
@@ -6204,9 +6206,9 @@
 
       // 탈것별 성능: 최고속도(속력) 민트 < 블레이드 < 파라곤9 / 부스터 성능 (바이크: 충전 +33%, 부스터 지속 2.1초, 부스터 가속 46, 보유 3칸)
       const VEH_STATS = {
-        // turn: 코너링(방향전환률 배율) — 파라곤9 > 골든 스톰 블레이드 > 민트 로드스터
+        // turn: 코너링(방향전환률 배율) — 골든 스톰 블레이드(1.12) > 파라곤9(1.08) > 민트 로드스터(1.0)
         kart: { maxSpeed: 51, charge: 1, nitroTime: 2.6, boostAccel: 42, maxBoost: 2, turn: 1.0 },
-        bike: { maxSpeed: 52.5, charge: 1.33, nitroTime: 2.1, boostAccel: 43.7, maxBoost: 3, turn: 1.04 },
+        bike: { maxSpeed: 52.5, charge: 1.33, nitroTime: 2.1, boostAccel: 43.7, maxBoost: 3, turn: 1.12 },
         // 파라곤9: 게이지 충전 -11%, 부스터 지속·가속은 카트보다 소폭 상향
         paragon9: { maxSpeed: 54, charge: 0.89, nitroTime: 2.9, boostAccel: 45, maxBoost: 2, turn: 1.08 }
       };
@@ -6523,8 +6525,27 @@
           pi.querySelector('.map b').textContent = m.name || '';
         }
         pauseModal.style.display = 'flex';
-        document.getElementById('resumeBtn').focus();
+        pauseSelect('resumeBtn');
       }
+      // 일시정지 메뉴 방향키 선택: ↑↓ = 계속하기 ↔ 아래 줄, ←→ = 다시 시작 ↔ 메인 메뉴, Enter/Space = 누르기
+      let pzSel = 'resumeBtn';
+      function pauseSelect(id) {
+        pzSel = id;
+        ['resumeBtn', 'restartBtn', 'toMenuBtn'].forEach((b) => document.getElementById(b).classList.toggle('pz-sel', b === id));
+        try { document.getElementById(id).focus({ preventScroll: true }); } catch (_) {}
+      }
+      function pauseNav(e) {
+        const hasRestart = document.getElementById('restartBtn').style.display !== 'none';
+        const k = e.code, up = k === 'ArrowUp' || k === 'KeyW', down = k === 'ArrowDown' || k === 'KeyS', left = k === 'ArrowLeft' || k === 'KeyA', right = k === 'ArrowRight' || k === 'KeyD';
+        if (k === 'Enter' || k === 'Space' || k === 'NumpadEnter') { e.preventDefault(); if (!e.repeat) document.getElementById(pzSel).click(); return; }
+        if (!(up || down || left || right)) return;
+        e.preventDefault();
+        if (up) pauseSelect('resumeBtn');
+        else if (down) { if (pzSel === 'resumeBtn') pauseSelect(hasRestart ? 'restartBtn' : 'toMenuBtn'); }
+        else if (pzSel !== 'resumeBtn' && hasRestart) pauseSelect(left ? 'restartBtn' : 'toMenuBtn');
+        else if (pzSel === 'resumeBtn') pauseSelect(left && hasRestart ? 'restartBtn' : 'toMenuBtn');
+      }
+      ['resumeBtn', 'restartBtn', 'toMenuBtn'].forEach((b) => document.getElementById(b).addEventListener('mouseenter', () => { if (gamePaused) pauseSelect(b); }));
 
       function resumeGame() {
         if (!gamePaused) return;
@@ -6588,7 +6609,7 @@
       window.addEventListener('keydown', (e) => {
         const isP = e.code === 'KeyP' || (e.key || '').toLowerCase() === 'p' || e.key === 'ㅔ';
         if (isP) { e.preventDefault(); if (!e.repeat) { gamePaused ? resumeGame() : pauseGame(); } return; }
-        if (gamePaused) { if (e.code === 'Escape') resumeGame(); return; }
+        if (gamePaused) { if (e.code === 'Escape') resumeGame(); else pauseNav(e); return; }
         if (race.phase === 'menu' && vehOpen) { if (e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); showVehSelect(false); } return; }
         if (race.phase === 'menu' && (e.code === 'Enter' || e.code === 'Space')) {
           e.preventDefault();
@@ -8617,7 +8638,7 @@
         const INFO = { kart: { name: '민트 로드스터', type: 'BALANCE', c: '#5ce1ff' }, bike: { name: '골든 스톰 블레이드', type: 'BOOSTER', c: '#ffc93c' }, paragon9: { name: '파라곤9', type: 'SPEED', c: '#ff5a6e' } };
         const AX = [
           { k: '속력', f: (s) => s.maxSpeed, lo: 49, hi: 55, txt: (s) => Math.round(s.maxSpeed * 3.8) + ' km/h' },
-          { k: '코너링', f: (s) => s.turn || 1, lo: 0.97, hi: 1.1, txt: (s) => Math.round((s.turn || 1) * 100) + '%' },
+          { k: '코너링', f: (s) => s.turn || 1, lo: 0.97, hi: 1.15, txt: (s) => Math.round((s.turn || 1) * 100) + '%' },
           { k: '부스터 충전', f: (s) => s.charge, lo: 0.75, hi: 1.4, txt: (s) => Math.round(s.charge * 100) + '%' },
           { k: '부스터 지속', f: (s) => s.nitroTime, lo: 1.9, hi: 3.0, txt: (s) => s.nitroTime.toFixed(1) + '초' },
           { k: '부스터 가속', f: (s) => s.boostAccel, lo: 40, hi: 46, txt: (s) => s.boostAccel.toFixed(1) }
