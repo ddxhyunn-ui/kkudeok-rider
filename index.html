@@ -244,6 +244,72 @@
     .set-row input[type=range]::-moz-range-thumb { width:18px; height:18px; border-radius:50%; background:#fff; border:3px solid var(--amber); }
     #techModal { display:none; }
     #techModal.open { display:flex; }
+    /* 일시정지 팝업 */
+    .pz { width:100%; max-width:420px; border-radius:26px; overflow:hidden; background:linear-gradient(180deg, rgba(20,28,46,.95), rgba(10,15,26,.96)); border:1px solid rgba(255,255,255,.14); box-shadow:0 24px 60px rgba(0,0,0,.5); }
+    .pz-flag { height:12px; background:repeating-conic-gradient(#f4f7fb 0 25%, #111827 0 50%) 0 0 / 12px 12px; opacity:.9; }
+    .pz-body { padding:22px 24px 24px; }
+    .pz-top { display:flex; align-items:center; gap:14px; }
+    .pz-icon { width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:7px; background:var(--amber); box-shadow:0 4px 0 #10213f; transform:skewX(-8deg); }
+    .pz-icon i { width:7px; height:22px; border-radius:2px; background:#1a1200; }
+    .pz-title { font-family:'Black Han Sans', 'Noto Sans KR', sans-serif; font-weight:400; font-size:36px; line-height:1; color:#fff; transform:skewX(-8deg); text-shadow:2px 3px 0 #10213f; }
+    .pz-info { display:grid; grid-template-columns:1.6fr 1fr 1.2fr; gap:8px; margin-top:18px; }
+    .pz-info:empty { display:none; }
+    .pz-info > div { padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.05); border:1px solid var(--line); min-width:0; }
+    .pz-info b { display:block; margin-top:5px; font-family:var(--font-display); font-weight:700; font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .pz-info .map b { font-family:'Noto Sans KR', sans-serif; font-size:14px; }
+    .pz-btns { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:20px; }
+    .pz-main { grid-column:1 / -1; width:100%; }
+    .pz-key { min-width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:#10213f; color:#fff; font-family:var(--font-display); font-weight:700; font-size:16px; }
+    .pz-sub .mm-in { font-size:14px; }
+    .pz-btns.solo .pz-sub { grid-column:1 / -1; }
+    /* 파티 찾기 로비 */
+    .lb { display:flex; flex-direction:column; width:100%; max-width:1100px; flex:1; min-height:0; padding:22px clamp(16px, 4vw, 40px) 14px; }
+    .lb-head { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+    .lb-title { font-family:'Black Han Sans', 'Noto Sans KR', sans-serif; font-weight:400; font-size:clamp(32px, 5vw, 46px); line-height:1; color:#fff; transform:skewX(-8deg); text-shadow:2px 0 0 #10213f, -2px 0 0 #10213f, 0 2px 0 #10213f, 0 -2px 0 #10213f, 4px 6px 0 #10213f; }
+    .lb-nick { display:flex; align-items:center; gap:10px; padding:8px 14px 8px 8px; border-radius:16px; cursor:text; background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(12px); }
+    .lb-nick:focus-within { border-color:var(--amber); box-shadow:0 0 0 1px var(--amber); }
+    .lb-av { width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:20px; background:linear-gradient(135deg, #ffd969, #ff8a2e); }
+    .lb-nick-in { display:flex; flex-direction:column; gap:4px; }
+    .lb-nick input { width:130px; background:transparent; border:none; outline:none; color:#fff; font-weight:800; font-size:16px; padding:0; }
+    .lb-pen { color:var(--muted); font-size:16px; }
+    .lb-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:20px; }
+    .lb-count { display:flex; align-items:center; gap:8px; font-weight:800; font-size:14px; color:var(--muted); }
+    .lb-live { width:8px; height:8px; border-radius:50%; background:#34f08a; box-shadow:0 0 0 0 rgba(52,240,138,.6); animation:lbLive 1.8s ease-out infinite; }
+    @keyframes lbLive { to { box-shadow:0 0 0 8px rgba(52,240,138,0); } }
+    .lb-tools { display:flex; align-items:center; gap:8px; }
+    .lb-code { display:flex; align-items:center; border-radius:14px; background:rgba(255,255,255,.06); border:1px solid var(--line); overflow:hidden; }
+    .lb-code:focus-within { border-color:var(--amber); }
+    .lb-code input { width:130px; padding:11px 12px; background:transparent; border:none; outline:none; color:#fff; font-family:var(--font-display); font-weight:700; font-size:15px; letter-spacing:.24em; text-transform:uppercase; text-align:center; }
+    .lb-code input::placeholder { letter-spacing:.02em; font-family:'Noto Sans KR', sans-serif; font-weight:500; color:var(--muted); }
+    .lb-code button { align-self:stretch; padding:0 16px; font-weight:800; font-size:14px; color:#1a1200; background:var(--amber); cursor:pointer; }
+    .lb-ref { width:44px; height:44px; border-radius:14px; display:flex; align-items:center; justify-content:center; color:#fff; background:rgba(255,255,255,.06); border:1px solid var(--line); cursor:pointer; transition:transform .3s; }
+    .lb-ref:hover { transform:rotate(90deg); } .lb-ref svg { width:20px; height:20px; }
+    .lb-list-wrap { flex:1; min-height:0; overflow-y:auto; margin-top:14px; padding:4px 2px 10px; }
+    .lb-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; }
+    .lb-card { position:relative; display:flex; flex-direction:column; gap:12px; padding:16px 16px 14px 20px; border-radius:18px; overflow:hidden; background:linear-gradient(160deg, rgba(36,50,78,.75), rgba(16,24,40,.85)); border:1px solid rgba(255,255,255,.12); transition:transform .15s, border-color .15s, box-shadow .15s; }
+    .lb-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:6px; background:var(--pc); }
+    .lb-card:hover { transform:translateY(-3px); border-color:rgba(255,255,255,.25); box-shadow:0 12px 26px rgba(0,0,0,.35); }
+    .lb-card.off { opacity:.62; }
+    .lb-card .t { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+    .lb-card .nm { font-weight:800; font-size:17px; line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .lb-card .host { margin-top:4px; font-size:12.5px; color:var(--muted); }
+    .lb-pill { flex:none; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:800; }
+    .lb-pill.wait { background:rgba(52,240,138,.15); color:#6ff3a8; } .lb-pill.race { background:rgba(255,77,94,.18); color:#ff8a95; } .lb-pill.full { background:rgba(255,255,255,.1); color:var(--muted); }
+    .lb-card .b { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .lb-seats { display:flex; gap:5px; align-items:center; font-size:12px; color:var(--muted); font-weight:700; }
+    .lb-seats i { width:14px; height:14px; border-radius:5px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18); }
+    .lb-seats i.on { background:var(--pc); border-color:transparent; }
+    .lb-seats span { margin-left:6px; font-family:var(--font-display); }
+    .lb-join { display:flex; align-items:center; gap:6px; padding:9px 16px; border-radius:12px; font-weight:800; font-size:14px; color:#1a1200; background:var(--amber); box-shadow:0 3px 0 #10213f; cursor:pointer; }
+    .lb-join:disabled { background:rgba(255,255,255,.1); color:var(--muted); box-shadow:none; cursor:default; }
+    .lb-empty { display:flex; flex-direction:column; align-items:center; gap:10px; padding:56px 0; text-align:center; color:var(--muted); font-size:14px; }
+    .lb-empty .em { font-size:46px; filter:grayscale(.2); }
+    .lb-empty b { color:var(--text); font-size:17px; }
+    .lb-foot { display:flex; align-items:center; justify-content:space-between; gap:14px; padding-top:12px; border-top:1px solid var(--line); }
+    .lb-back { width:120px; }
+    .lb-make { width:min(300px, 60vw); }
+    .lb-msg { min-height:18px; padding-top:6px; font-size:12px; color:var(--muted); }
+    @media (max-width: 600px) { .lb-list { grid-template-columns:1fr; } .lb-bar { flex-direction:column; align-items:stretch; } .lb-tools { justify-content:space-between; } .lb-code { flex:1; } .lb-code input { flex:1; width:auto; } }
     /* 테크닉 가이드 (좌: 목록, 우: 상세) */
     .tg { width:100%; max-width:980px; max-height:92dvh; display:flex; flex-direction:column; border-radius:26px; overflow:hidden;
       background:linear-gradient(180deg, rgba(20,28,46,.96), rgba(10,15,26,.97)); border:1px solid rgba(255,255,255,.14); box-shadow:0 24px 60px rgba(0,0,0,.5); }
@@ -634,28 +700,28 @@
       </div>
     </div>
 
-    <div id="partyLobby" class="fixed inset-0 z-[41] flex-col items-center" style="background:linear-gradient(180deg,rgba(6,10,20,.97),rgba(8,14,26,.95));backdrop-filter:blur(10px)" role="dialog" aria-label="파티 찾기">
-      <div class="flex flex-col w-full flex-1 min-h-0" style="max-width:1100px">
-      <div class="flex items-start justify-between gap-3 px-5 sm:px-10 pt-5">
-        <div>
-          <div class="lbl" style="letter-spacing:.2em">MULTIPLAYER</div>
-          <h2 class="font-display text-3xl sm:text-4xl font-bold mt-2">파티 찾기</h2>
+    <div id="partyLobby" class="fixed inset-0 z-[41] flex-col items-center" style="background:radial-gradient(ellipse at 20% 0%, rgba(92,225,255,.12), transparent 55%), radial-gradient(ellipse at 90% 100%, rgba(255,182,46,.1), transparent 50%), linear-gradient(180deg,rgba(6,10,20,.97),rgba(8,14,26,.96));backdrop-filter:blur(10px)" role="dialog" aria-label="파티 찾기">
+      <div class="lb">
+        <div class="lb-head">
+          <h2 class="lb-title">파티 찾기</h2>
+          <label class="lb-nick"><span class="lb-av" aria-hidden="true">🏁</span><span class="lb-nick-in"><span class="lbl">닉네임</span><input id="lobbyNick" maxlength="10" value="USER" spellcheck="false" autocomplete="off" aria-label="닉네임"></span><span class="lb-pen" aria-hidden="true">✎</span></label>
         </div>
-        <div class="glass nick-box"><span class="lbl">닉네임</span><input id="lobbyNick" maxlength="10" value="USER" spellcheck="false" autocomplete="off" aria-label="닉네임"></div>
-      </div>
-      <div class="flex-1 min-h-0 overflow-y-auto px-5 sm:px-10 py-5">
-        <div id="partyList" class="grid grid-cols-1 lg:grid-cols-2 gap-3" style="max-width:1000px"></div>
-        <div id="partyEmpty" class="text-sm" style="color:var(--muted);padding:40px 0;text-align:center">열려 있는 파티를 찾는 중…</div>
-      </div>
-      <div class="flex items-end justify-between gap-3 px-5 sm:px-10 pb-5">
-        <div class="flex items-center gap-2 flex-wrap">
-          <button id="lobbyBack" type="button" class="glass rounded-2xl px-6 py-3.5 text-base cursor-pointer" style="font-weight:700">← 뒤로</button>
-          <button id="lobbyRefresh" type="button" class="glass rounded-2xl px-5 py-3.5 text-base cursor-pointer" style="font-weight:700">새로고침</button>
-          <input id="lobbyCode" class="mp-in" maxlength="4" placeholder="비공개 코드" title="비공개 파티는 코드로만 입장할 수 있어요" style="width:150px;text-transform:uppercase;letter-spacing:.2em;text-align:center"><button id="lobbyJoin" type="button" class="mp-btn">입장</button>
+        <div class="lb-bar">
+          <div class="lb-count"><span class="lb-live"></span><span id="lobbyCount">공개 파티</span></div>
+          <div class="lb-tools">
+            <div class="lb-code"><input id="lobbyCode" maxlength="4" placeholder="비공개 코드" aria-label="비공개 파티 코드" title="비공개 파티는 코드로만 입장할 수 있어요"><button id="lobbyJoin" type="button">입장</button></div>
+            <button id="lobbyRefresh" type="button" class="lb-ref" aria-label="새로고침" title="새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button>
+          </div>
         </div>
-        <button id="partyMakeBtn" type="button" class="primary-btn rounded-2xl px-8 py-3.5 text-base font-display tracking-wider cursor-pointer">파티 만들기</button>
-      </div>
-      <div id="lobbyMsg" class="text-xs px-5 sm:px-10 pb-3" style="min-height:16px;color:var(--muted)"></div>
+        <div class="lb-list-wrap">
+          <div id="partyList" class="lb-list"></div>
+          <div id="partyEmpty" class="lb-empty">열려 있는 파티를 찾는 중…</div>
+        </div>
+        <div class="lb-foot">
+          <button id="lobbyBack" type="button" class="mm-tile lb-back"><span class="mm-in"><span>← 뒤로</span></span></button>
+          <button id="partyMakeBtn" type="button" class="mm-btn mm-ta lb-make"><span class="mm-in"><span class="mm-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="mm-tx">파티 만들기</span></span></button>
+        </div>
+        <div id="lobbyMsg" class="lb-msg"></div>
       </div>
     </div>
 
@@ -740,14 +806,21 @@
     </div>
 
     <!-- 일시정지 팝업 -->
-    <div id="pauseModal" class="fixed inset-0 z-50 items-center justify-center p-4" style="display:none;background:rgba(4,8,16,.62);backdrop-filter:blur(6px)" role="dialog" aria-modal="true" aria-label="일시정지">
-      <div class="glass animate-modal-pop rounded-3xl max-w-sm w-full p-7 text-center" style="background:rgba(12,18,32,.9)">
-        <div class="lbl" style="letter-spacing:.16em">PAUSED</div>
-        <h2 class="font-display text-3xl font-bold mt-2">일시정지</h2>
-        <p class="text-sm mt-1.5" style="color:var(--muted)"><span class="keyhint">P</span> 를 다시 누르면 이어서 달려요</p>
-        <button id="resumeBtn" type="button" class="primary-btn mt-6 w-full py-3.5 rounded-2xl text-base cursor-pointer">계속하기</button>
-        <button id="restartBtn" type="button" class="glass mt-3 w-full py-3.5 rounded-2xl text-base cursor-pointer" style="font-weight:700">다시 시작</button>
-        <button id="toMenuBtn" type="button" class="glass mt-3 w-full py-3.5 rounded-2xl text-base cursor-pointer" style="font-weight:700">메인 메뉴로</button>
+    <div id="pauseModal" class="fixed inset-0 z-50 items-center justify-center p-4" style="display:none;background:radial-gradient(ellipse at 50% 45%, rgba(4,8,16,.35), rgba(4,8,16,.78));backdrop-filter:blur(6px)" role="dialog" aria-modal="true" aria-label="일시정지">
+      <div class="pz animate-modal-pop">
+        <div class="pz-flag" aria-hidden="true"></div>
+        <div class="pz-body">
+          <div class="pz-top">
+            <div class="pz-icon" aria-hidden="true"><i></i><i></i></div>
+            <h2 class="pz-title">일시정지</h2>
+          </div>
+          <div class="pz-info" id="pauseInfo"></div>
+          <div class="pz-btns">
+            <button id="resumeBtn" type="button" class="mm-btn mm-ta pz-main"><span class="mm-in"><span class="mm-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></span><span class="mm-tx">계속하기</span><span class="pz-key">P</span></span></button>
+            <button id="restartBtn" type="button" class="mm-tile pz-sub"><span class="mm-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>다시 시작</span></span></button>
+            <button id="toMenuBtn" type="button" class="mm-tile pz-sub"><span class="mm-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>메인 메뉴로</span></span></button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2159,6 +2232,99 @@
       let worldRoot = villageRoot;
       const boostPads = [];
 
+      // --------------------------------------------------------------------------
+      // 공용 출발선 게이트 (모든 맵): 맵 테마색 간판(양면) + LED 기둥 + 카운트다운과 연동되는 출발 신호등
+      //   g: 출발선 그룹(로컬 +X = 진행 방향, Z = 도로 폭 방향), o: { half, title, sub, theme }
+      // --------------------------------------------------------------------------
+      const startLightSets = [];
+      const GANTRY_THEMES = {
+        village: { bg: ['#163a8a', '#0b1f4a'], ac: '#ffc93c', ac2: '#ff5a5f', pylon: 0xe11d48, stripe: 0xffffff, beam: 0x0b1530, txt: '#ffffff', sub: '#bcd3ff', glow: null },
+        norteu: { bg: ['#2a1470', '#120a35'], ac: '#ff2fd0', ac2: '#42f0ff', pylon: 0x25286a, stripe: 0x42f0ff, beam: 0x1b1e55, txt: '#ffffff', sub: '#ffd2f6', glow: '#42f0ff' },
+        seongdo: { bg: ['#2f66e0', '#0f2268'], ac: '#ffc83d', ac2: '#ffffff', pylon: 0xdde3ee, stripe: 0xffc83d, beam: 0x0e1d5c, txt: '#ffffff', sub: '#bfe0ff', glow: null },
+        practice: { bg: ['#2f9a5a', '#0f4a2c'], ac: '#ffc83d', ac2: '#ffffff', pylon: 0xdde3ee, stripe: 0xffc83d, beam: 0x0d3a24, txt: '#ffffff', sub: '#c9f5da', glow: null }
+      };
+      function buildStartGantry(g, o) {
+        const T = GANTRY_THEMES[o.theme] || GANTRY_THEMES.village, half = o.half, W = half * 2 + 3.2, Y = 11.6, H = 5.2;
+        const lam = (c) => new THREE.MeshLambertMaterial({ color: c }), basic = (c) => new THREE.MeshBasicMaterial({ color: c });
+        const acHex = new THREE.Color(T.ac).getHex(), ac2Hex = new THREE.Color(T.ac2).getHex();
+        // 기둥: 받침 + 사각 타워 + 테마색 줄무늬 + 안쪽 LED 띠 + 꼭대기 캡
+        [-1, 1].forEach((sd) => {
+          const z = sd * half;
+          const base = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 3), lam(0x2a3142)); base.position.set(0, 0.4, z); base.castShadow = true; g.add(base);
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(1.7, Y - H / 2 + 0.2, 1.7), lam(T.pylon)); tower.position.set(0, (Y - H / 2 + 0.2) / 2 + 0.4, z); tower.castShadow = true; g.add(tower);
+          for (let k = 0; k < 4; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.45, 1.76), lam(T.stripe)); st.position.set(0, 1.8 + k * 1.9, z); g.add(st); }
+          const led = new THREE.Mesh(new THREE.BoxGeometry(1.1, Y - H / 2 - 1.2, 0.08), basic(ac2Hex)); led.position.set(0, (Y - H / 2) / 2 + 0.6, z - sd * 0.88); g.add(led);
+        });
+        // 상단 빔 + 금속 프레임
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(1.4, H, W), lam(T.beam)); beam.position.set(0, Y, 0); beam.castShadow = true; g.add(beam);
+        [H / 2 + 0.12, -H / 2 - 0.12].forEach((dy) => { const bar = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.24, W + 0.4), basic(acHex)); bar.position.set(0, Y + dy, 0); g.add(bar); });
+        [-1, 1].forEach((sd) => { const cap = new THREE.Mesh(new THREE.BoxGeometry(1.7, H + 0.48, 0.3), basic(acHex)); cap.position.set(0, Y, sd * (W / 2 + 0.15)); g.add(cap); });
+        // 간판 캔버스 (양면 공용 텍스처)
+        const cw = 2048, ch = Math.round(cw * (H - 0.5) / (W - 0.6)), cv = document.createElement('canvas'); cv.width = cw; cv.height = Math.max(200, ch);
+        const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8;
+        const draw = () => {
+          const c = cv.getContext('2d'), w = cv.width, h = cv.height;
+          c.setTransform(1, 0, 0, 1, 0, 0);
+          const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, T.bg[0]); bg.addColorStop(1, T.bg[1]); c.fillStyle = bg; c.fillRect(0, 0, w, h);
+          // 사선 스피드 스트라이프
+          c.save(); c.globalAlpha = 0.09; c.fillStyle = '#ffffff';
+          for (let x = -h; x < w; x += 120) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 50, h); c.lineTo(x + 50 + h * 0.6, 0); c.lineTo(x + h * 0.6, 0); c.fill(); }
+          c.restore();
+          // 양 끝 체커 깃발 패널
+          const sq = Math.round(h / 8);
+          [0, w - sq * 3].forEach((x0) => { for (let r = 0; r < 8; r++) for (let k = 0; k < 3; k++) { c.fillStyle = (r + k) % 2 ? '#0f172a' : '#f8fafc'; c.fillRect(x0 + k * sq, r * sq, sq, sq); } });
+          c.fillStyle = T.ac; c.fillRect(sq * 3, 0, 8, h); c.fillRect(w - sq * 3 - 8, 0, 8, h);
+          // START / FINISH 태그
+          c.font = '700 ' + Math.round(h * 0.14) + 'px "Chakra Petch", "Noto Sans KR", sans-serif'; c.textBaseline = 'middle';
+          const tag = (t, x, al) => { c.textAlign = al; const tw = c.measureText(t).width, px = al === 'left' ? x : x - tw; c.fillStyle = T.ac; c.beginPath(); c.roundRect ? c.roundRect(px - 18, h * 0.12, tw + 36, h * 0.2, 12) : c.rect(px - 18, h * 0.12, tw + 36, h * 0.2); c.fill(); c.fillStyle = '#10131c'; c.fillText(t, x, h * 0.22 + 2); };
+          tag('START', sq * 3 + 44, 'left'); tag('FINISH', w - sq * 3 - 44, 'right');
+          // 메인 타이틀: 게임 타이틀과 같은 기울어진 스티커 글씨
+          c.textAlign = 'center';
+          let fs = Math.round(h * 0.5); const font = (n) => '400 ' + n + 'px "Black Han Sans", "Noto Sans KR", sans-serif';
+          c.font = font(fs); while (c.measureText(o.title).width > w - sq * 6 - 220 && fs > 30) { fs -= 4; c.font = font(fs); }
+          c.save(); c.translate(w / 2, h * 0.56); c.transform(1, 0, -0.16, 1, 0, 0); c.lineJoin = 'round';
+          c.fillStyle = 'rgba(0,0,0,.45)'; c.fillText(o.title, 7, 9);
+          c.lineWidth = Math.max(8, fs * 0.12); c.strokeStyle = '#0a1230'; c.strokeText(o.title, 0, 0);
+          if (T.glow) { c.shadowColor = T.glow; c.shadowBlur = 28; }
+          const tg = c.createLinearGradient(0, -fs / 2, 0, fs / 2); tg.addColorStop(0, '#ffffff'); tg.addColorStop(0.55, T.txt); tg.addColorStop(1, T.ac);
+          c.fillStyle = tg; c.fillText(o.title, 0, 0); c.restore();
+          // 서브 타이틀 + 밑줄 3색
+          c.font = '700 ' + Math.round(h * 0.11) + 'px "Chakra Petch", "Noto Sans KR", sans-serif'; c.fillStyle = T.sub; c.textAlign = 'center'; c.fillText(o.sub.split('').join(String.fromCharCode(8202)), w / 2, h * 0.88);
+          const ux = w / 2 - 260, uy = h * 0.76; [[T.ac, 0, 170], [T.ac2, 185, 150], ['#ff6fae', 350, 170]].forEach(([col, x, len]) => { c.fillStyle = col; c.fillRect(ux + x, uy, len, 7); });
+          tex.needsUpdate = true;
+        };
+        draw();
+        if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('400 80px "Black Han Sans"'), document.fonts.load('700 30px "Chakra Petch"')]).then(draw).catch(() => {});
+        const signMat = new THREE.MeshBasicMaterial({ map: tex });
+        [-1, 1].forEach((sd) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.6, H - 0.5), signMat); f.position.set(sd * 0.72, Y, 0); f.rotation.y = sd * Math.PI / 2; g.add(f); });
+        // 출발 신호등: 빔 위, 출발 대기 중인 카트 쪽(-X)을 향함
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.0, 9.6), lam(0x111827)); pod.position.set(0, Y + H / 2 + 1.25, 0); pod.castShadow = true; g.add(pod);
+        const lamps = [];
+        for (let k = 0; k < 5; k++) {
+          const z = (k - 2) * 1.85;
+          const rim = new THREE.Mesh(new THREE.CircleGeometry(0.78, 24), basic(0x2b3245)); rim.position.set(-0.66, Y + H / 2 + 1.25, z); rim.rotation.y = -Math.PI / 2; g.add(rim);
+          const m = new THREE.MeshBasicMaterial({ color: 0x3a1010 });
+          const lp = new THREE.Mesh(new THREE.CircleGeometry(0.6, 24), m); lp.position.set(-0.68, Y + H / 2 + 1.25, z); lp.rotation.y = -Math.PI / 2; g.add(lp);
+          lamps.push(m);
+        }
+        startLightSets.push({ lamps, root: g });
+      }
+      // 신호등 상태: 메뉴 = 호박색 물결 / 카운트다운 = 빨간불 점등 / GO = 초록불 2초 / 주행 중 = 소등
+      const _lampOff = new THREE.Color(0x2a0d0d), _lampRed = new THREE.Color(0xff2a2a), _lampGreen = new THREE.Color(0x34f08a), _lampAmber = new THREE.Color(0xffb62e);
+      function updateStartLights(nowMs) {
+        let lit = 0, col = _lampRed, chase = false;
+        if (race.phase === 'countdown') { lit = { 3: 2, 2: 4, 1: 5 }[race.cdStep] || 0; }
+        else if (race.phase === 'racing' && race.goTime && nowMs - race.goTime < 2200) { lit = 5; col = _lampGreen; }
+        else if (race.phase === 'menu') chase = true;
+        startLightSets.forEach((s) => {
+          if (!s.root.visible && s.root.parent && !s.root.parent.visible) return;
+          s.lamps.forEach((m, k) => {
+            if (chase) { const v = 0.5 + 0.5 * Math.sin(nowMs * 0.004 - k * 0.9); m.color.copy(_lampOff).lerp(_lampAmber, v * 0.9); }
+            else m.color.copy(k < lit ? col : _lampOff);
+          });
+        });
+      }
+
       function buildVillageHighwayWorld() {
         // 1) 넓은 빌리지 초원 지면
         const groundMesh = createRealisticGround();
@@ -2406,85 +2572,7 @@
           }
         }
 
-        [-TRACK.wallOffset, TRACK.wallOffset].forEach((zOff) => {
-          const archPillar = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.9, 1.1, 13, 12),
-            new THREE.MeshLambertMaterial({ color: 0xe11d48 })
-          );
-          archPillar.position.set(0, 6.5, zOff);
-          archPillar.castShadow = true;
-          startGroup.add(archPillar);
-        });
-
-        // 결승선 간판: 아치 상단에 큰 FINISH 간판 (진입 면 / 통과 후 뒷면 모두)
-        const SIGN_W = TRACK.wallOffset * 2 + 2.4, SIGN_H = 4.6;
-        const archBanner = new THREE.Mesh(
-          new THREE.BoxGeometry(2.2, SIGN_H, SIGN_W),
-          new THREE.MeshLambertMaterial({ color: 0x0b1530 })
-        );
-        archBanner.position.set(0, 11.3, 0);
-        archBanner.castShadow = true;
-        startGroup.add(archBanner);
-
-        function createFinishSignTexture() {
-          const cw2 = 2048, ch2 = 200;
-          const cv = document.createElement('canvas'); cv.width = cw2; cv.height = ch2;
-          const g = cv.getContext('2d');
-          const bg = g.createLinearGradient(0, 0, 0, ch2);
-          bg.addColorStop(0, '#13265a'); bg.addColorStop(0.5, '#0a1636'); bg.addColorStop(1, '#13265a');
-          g.fillStyle = bg; g.fillRect(0, 0, cw2, ch2);
-          // 위/아래 체커 띠
-          const sq = 20;
-          for (let r = 0; r < 2; r++) {
-            for (let c = 0; c < cw2 / sq; c++) {
-              g.fillStyle = (r + c) % 2 === 0 ? '#f8fafc' : '#0f172a';
-              g.fillRect(c * sq, r * sq, sq, sq);
-              g.fillRect(c * sq, ch2 - sq * 2 + r * sq, sq, sq);
-              g.fillStyle = (r + c) % 2 === 0 ? '#0f172a' : '#f8fafc';
-              g.fillRect(c * sq, ch2 - sq * 2 + r * sq, sq, sq);
-            }
-          }
-          // 양끝 체커 깃발 블록
-          function flagBlock(x0) {
-            const fs = 18, fx = 7, fy = 7;
-            for (let r = 0; r < fy; r++) for (let c = 0; c < fx; c++) {
-              g.fillStyle = (r + c) % 2 === 0 ? '#f8fafc' : '#0f172a';
-              g.fillRect(x0 + c * fs, 37 + r * fs, fs, fs);
-            }
-            g.strokeStyle = '#ffb62e'; g.lineWidth = 4; g.strokeRect(x0 - 2, 35, fx * fs + 4, fy * fs + 4);
-          }
-          flagBlock(70); flagBlock(cw2 - 70 - 7 * 18);
-          // 가운데 글자
-          g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.font = '900 128px "Noto Sans KR", "Jua", sans-serif';
-          g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#7c2d12';
-          g.strokeText('FINISH', 1024, 100);
-          const tg = g.createLinearGradient(0, 40, 0, 160);
-          tg.addColorStop(0, '#fff7d1'); tg.addColorStop(0.5, '#ffd24a'); tg.addColorStop(1, '#ff9a1f');
-          g.fillStyle = tg; g.fillText('FINISH', 1024, 100);
-          g.font = '800 46px "Noto Sans KR", sans-serif';
-          g.fillStyle = '#e2e8f0';
-          g.fillText('결승선', 520, 100);
-          g.fillText('GOAL', 1530, 100);
-          const t = new THREE.CanvasTexture(cv);
-          t.anisotropy = 8; t.needsUpdate = true;
-          return t;
-        }
-        const finishSignTex = createFinishSignTexture();
-        const finishSignMat = new THREE.MeshBasicMaterial({ map: finishSignTex });
-        [[-1, -Math.PI / 2], [1, Math.PI / 2]].forEach((f) => {
-          const face = new THREE.Mesh(new THREE.PlaneGeometry(SIGN_W - 0.4, SIGN_H - 0.4), finishSignMat);
-          face.position.set(f[0] * 1.12, 11.3, 0);
-          face.rotation.y = f[1];
-          startGroup.add(face);
-        });
-        // 간판 테두리(호박색 프레임) + 상단 조명
-        const frameMat = new THREE.MeshBasicMaterial({ color: 0xffb62e });
-        [[SIGN_H / 2 + 0.05], [-SIGN_H / 2 - 0.05]].forEach((fy2) => {
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.16, SIGN_W + 0.3), frameMat);
-          bar.position.set(0, 11.3 + fy2[0], 0);
-          startGroup.add(bar);
-        });
+        buildStartGantry(startGroup, { half: TRACK.wallOffset, theme: 'village', title: '빌리지 성도의 질주', sub: 'VILLAGE GRAND CIRCUIT' });
         worldRoot.add(startGroup);
 
         // 고속도로 갠트리 표지판 2개
@@ -3154,33 +3242,7 @@
           const ctex = new THREE.CanvasTexture(cv); ctex.magFilter = THREE.NearestFilter;
           const checker = new THREE.Mesh(new THREE.PlaneGeometry(3.2, hw * 2), new THREE.MeshBasicMaterial({ map: ctex }));
           checker.rotation.x = -Math.PI / 2; checker.position.y = 0.09; g0.add(checker);
-          const steel = new THREE.MeshLambertMaterial({ color: 0x25286a });
-          [-1, 1].forEach((sd) => {
-            const z = sd * (wo + 1.5);
-            const p = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.7, 17, 10), steel); p.position.set(0, 8.5, z); p.castShadow = true; g0.add(p);
-            [3, 8, 13].forEach((y, k) => { const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.5, 14), basic(k % 2 ? 0xff2fd0 : 0x42f0ff)); ring.position.set(0, y, z); g0.add(ring); });
-          });
-          const beam = new THREE.Mesh(new THREE.BoxGeometry(3, 3.6, (wo + 1.5) * 2 + 3), new THREE.MeshLambertMaterial({ color: 0x1b1e55 })); beam.position.set(0, 17, 0); beam.castShadow = true; g0.add(beam);
-          const bcv = document.createElement('canvas'); bcv.width = 1024; bcv.height = 256;
-          const btex = new THREE.CanvasTexture(bcv);
-          const drawBanner = () => {
-            const g = bcv.getContext('2d');
-            const bg = g.createLinearGradient(0, 0, 1024, 0);
-            bg.addColorStop(0, '#120a35'); bg.addColorStop(0.5, '#2a1470'); bg.addColorStop(1, '#120a35');
-            g.fillStyle = bg; g.fillRect(0, 0, 1024, 256);
-            g.strokeStyle = '#ff2fd0'; g.lineWidth = 8; g.strokeRect(8, 8, 1008, 240);
-            g.textAlign = 'center'; g.shadowColor = '#42f0ff'; g.shadowBlur = 24; g.fillStyle = '#ffffff';
-            g.font = '700 84px "Chakra Petch", "Noto Sans KR", sans-serif'; g.fillText('NORTEU GUDEOKPRESS', 512, 125);
-            g.shadowColor = '#ff2fd0'; g.shadowBlur = 14; g.fillStyle = '#ffd2f6';
-            g.font = '700 50px "Noto Sans KR", sans-serif'; g.fillText('노르테유 구덕프레스', 512, 205);
-            btex.needsUpdate = true;
-          };
-          drawBanner();
-          if (document.fonts && document.fonts.load) { Promise.all([document.fonts.load('700 84px "Chakra Petch"'), document.fonts.load('700 50px "Noto Sans KR"')]).then(drawBanner).catch(() => {}); }
-          const banner = new THREE.Mesh(new THREE.PlaneGeometry((wo + 1.5) * 2 - 4, 3.3), new THREE.MeshBasicMaterial({ map: btex }));
-          banner.position.set(-1.55, 17, 0); banner.rotation.y = -Math.PI / 2; g0.add(banner);
-          const topArch = new THREE.Mesh(new THREE.TorusGeometry(24.5, 1.0, 8, 56, Math.PI), basic(0xff2fd0));
-          topArch.rotation.y = Math.PI / 2; topArch.position.y = 18.5; g0.add(topArch);
+          buildStartGantry(g0, { half: wo + 1.5, theme: 'norteu', title: '노르테유 구덕프레스', sub: 'NORTEU GUDEOKPRESS' });
           root.add(g0);
         }
 
@@ -3492,32 +3554,7 @@
         const cc = document.createElement('canvas'); cc.width = 64; cc.height = 352; const cg = cc.getContext('2d');
         for (let r = 0; r < 2; r++) for (let c = 0; c < 11; c++) { cg.fillStyle = (r + c) % 2 ? '#111' : '#fff'; cg.fillRect(r * 32, c * 32, 32, 32); }
         const chk = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 22), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cc) })); chk.rotation.x = -Math.PI / 2; chk.position.y = 0.1; g0.add(chk);
-        // 새 출발 아치: 양면에서 똑바로 읽히는 「꾸덕꾸덕성도고질주」 간판 (앞/뒤 각각 별도 면)
-        const bc = document.createElement('canvas'); bc.width = 1536; bc.height = 256; const bg = bc.getContext('2d');
-        const bgr = bg.createLinearGradient(0, 0, 0, 256); bgr.addColorStop(0, '#2f66e0'); bgr.addColorStop(1, '#0f2268'); bg.fillStyle = bgr; bg.fillRect(0, 0, 1536, 256);
-        bg.save(); bg.beginPath(); bg.rect(0, 0, 1536, 256); bg.clip(); bg.fillStyle = 'rgba(255,255,255,.07)';
-        for (let x = -200; x < 1536; x += 110) { bg.beginPath(); bg.moveTo(x, 256); bg.lineTo(x + 60, 256); bg.lineTo(x + 180, 0); bg.lineTo(x + 120, 0); bg.fill(); } bg.restore();
-        for (let r = 0; r < 8; r++) for (let c = 0; c < 3; c++) { bg.fillStyle = (r + c) % 2 ? '#111' : '#fff'; bg.fillRect(c * 32, r * 32, 32, 32); bg.fillRect(1440 + c * 32, r * 32, 32, 32); }
-        const gold = bg.createLinearGradient(0, 0, 0, 256); gold.addColorStop(0, '#fff2a8'); gold.addColorStop(0.5, '#ffc83d'); gold.addColorStop(1, '#d98a00');
-        bg.strokeStyle = gold; bg.lineWidth = 10; bg.strokeRect(108, 8, 1320, 240); bg.lineWidth = 3; bg.strokeRect(124, 24, 1288, 208);
-        bg.textAlign = 'center'; bg.textBaseline = 'middle'; bg.lineJoin = 'round';
-        let fs = 128; const ttl = '꾸덕꾸덕성도고질주'; bg.font = 'bold ' + fs + 'px "Noto Sans KR","Malgun Gothic",sans-serif';
-        while (bg.measureText(ttl).width > 1160 && fs > 40) { fs -= 4; bg.font = 'bold ' + fs + 'px "Noto Sans KR","Malgun Gothic",sans-serif'; }
-        bg.strokeStyle = '#0a1647'; bg.lineWidth = 16; bg.strokeText(ttl, 768, 112); bg.fillStyle = gold; bg.fillText(ttl, 768, 112);
-        bg.font = 'bold 30px "Noto Sans KR",sans-serif'; bg.fillStyle = '#bfe0ff'; bg.fillText('SUNGDO  HIGH  SCHOOL  ·  START', 768, 206);
-        const btex = new THREE.CanvasTexture(bc); btex.anisotropy = 8;
-        const bcm = (c) => new THREE.MeshLambertMaterial({ color: c });
-        const bbox = new THREE.Mesh(new THREE.BoxGeometry(0.7, 4.4, 25.6), bcm(0x0e1d5c)); bbox.position.set(0, 10, 0); g0.add(bbox);
-        [-1, 1].forEach((sd) => {
-          const f = new THREE.Mesh(new THREE.PlaneGeometry(25.2, 4.2), new THREE.MeshBasicMaterial({ map: btex })); f.position.set(sd * 0.37, 10, 0); f.rotation.y = sd * Math.PI / 2; g0.add(f);
-          const tr = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 25.8), new THREE.MeshLambertMaterial({ color: 0xffc83d })); tr.position.set(0, 10 + sd * 2.3, 0); g0.add(tr);
-          const lp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 1.4), new THREE.MeshBasicMaterial({ color: 0xfff1b8 })); lp.position.set(0, 12.7, sd * 6); g0.add(lp);
-        });
-        [-13.3, 13.3].forEach((z) => {
-          const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, 12.4, 1.2), bcm(0xdde3ee)); p.position.set(0, 6.2, z); p.castShadow = true; g0.add(p);
-          const rg = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.5), bcm(0xffc83d)); rg.position.set(0, 3.5, z); g0.add(rg);
-          const bs = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 2.2), bcm(0x2c3550)); bs.position.set(0, 0.3, z); g0.add(bs);
-        });
+        buildStartGantry(g0, { half: 13.3, theme: 'seongdo', title: '꾸덕꾸덕 성도고 질주', sub: 'SUNGDO HIGH SCHOOL' });
 
         // 성도고 정문 표지 (급경사 입구) + 주황 라바콘
         let gi = 0, gd = 1e9; const gw = sdW(1262, 820); S.forEach((s, i) => { const d = Math.hypot(s.x - gw[0], s.z - gw[1]) + (s.t > 0.5 ? 999 : 0); if (d < gd) { gd = d; gi = i; } });
@@ -3932,24 +3969,7 @@
         for (let r = 0; r < 2; r++) for (let c = 0; c < CELLS; c++) { cg.fillStyle = (r + c) % 2 ? '#111' : '#fff'; cg.fillRect(r * 32, c * 32, 32, 32); }
         const chk = new THREE.Mesh(new THREE.PlaneGeometry(3.2, Rd), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cc) }));
         chk.rotation.x = -Math.PI / 2; chk.position.set(0, 0.11, PR.R - Rd / 2); g0.add(chk);
-        const GW = 18, BW = GW * 2 + 2.6, bc = document.createElement('canvas'); bc.width = 1536; bc.height = 160; const bg = bc.getContext('2d');
-        const bgr = bg.createLinearGradient(0, 0, 0, 160); bgr.addColorStop(0, '#2f9a5a'); bgr.addColorStop(1, '#0f4a2c'); bg.fillStyle = bgr; bg.fillRect(0, 0, 1536, 160);
-        const gold = bg.createLinearGradient(0, 0, 0, 160); gold.addColorStop(0, '#fff2a8'); gold.addColorStop(0.5, '#ffc83d'); gold.addColorStop(1, '#d98a00');
-        bg.strokeStyle = gold; bg.lineWidth = 8; bg.strokeRect(10, 10, 1516, 140);
-        bg.textAlign = 'center'; bg.textBaseline = 'middle'; bg.lineJoin = 'round';
-        bg.font = 'bold 92px "Noto Sans KR","Malgun Gothic",sans-serif'; bg.strokeStyle = '#06301c'; bg.lineWidth = 14; bg.strokeText('연습모드  ·  PRACTICE', 768, 82); bg.fillStyle = gold; bg.fillText('연습모드  ·  PRACTICE', 768, 82);
-        const btex = new THREE.CanvasTexture(bc); btex.anisotropy = 8;
-        const bcm = (c) => new THREE.MeshLambertMaterial({ color: c });
-        const bbox = new THREE.Mesh(new THREE.BoxGeometry(0.7, 4.2, BW), bcm(0x0d3a24)); bbox.position.set(0, 10, 0); g0.add(bbox);
-        [-1, 1].forEach((sd) => {
-          const f = new THREE.Mesh(new THREE.PlaneGeometry(BW - 0.4, 4.0), new THREE.MeshBasicMaterial({ map: btex })); f.position.set(sd * 0.37, 10, 0); f.rotation.y = sd * Math.PI / 2; g0.add(f);
-          const tr = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, BW + 0.2), bcm(0xffc83d)); tr.position.set(0, 10 + sd * 2.2, 0); g0.add(tr);
-        });
-        [-(GW + 1.6), GW + 1.6].forEach((z) => {
-          const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, 12, 1.2), bcm(0xdde3ee)); p.position.set(0, 6, z); p.castShadow = true; g0.add(p);
-          const rg = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.5), bcm(0xffc83d)); rg.position.set(0, 3.5, z); g0.add(rg);
-          const bs = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 2.2), bcm(0x2c3550)); bs.position.set(0, 0.3, z); g0.add(bs);
-        });
+        buildStartGantry(g0, { half: 19.6, theme: 'practice', title: '연습모드', sub: 'PRACTICE ARENA' });
 
         // 숲: 원판 바깥을 나무로 가득 채움
         const C = (r, gr, b) => new THREE.Color(r, gr, b);
@@ -5032,6 +5052,14 @@
         pauseStartedAt = performance.now();
         if (pauseSoft) releaseAllInputs(); else audio.suspend();
         document.getElementById('restartBtn').style.display = pauseSoft ? 'none' : '';
+        document.querySelector('#pauseModal .pz-btns').classList.toggle('solo', pauseSoft);
+        { // 현재 경기 정보
+          const m = MAPS[currentMapId] || {}, pi = document.getElementById('pauseInfo');
+          const lap = m.practice ? race.currentLap + ' / ∞' : race.currentLap + ' / ' + race.totalLaps;
+          const tm = race.phase === 'racing' ? formatTime(performance.now() - race.totalStartTime) : '00:00.00';
+          pi.innerHTML = '<div class="map"><span class="lbl">트랙</span><b></b></div><div><span class="lbl">LAP</span><b>' + lap + '</b></div><div><span class="lbl">총 시간</span><b>' + tm + '</b></div>';
+          pi.querySelector('.map b').textContent = m.name || '';
+        }
         pauseModal.style.display = 'flex';
         document.getElementById('resumeBtn').focus();
       }
@@ -6737,19 +6765,24 @@
 
         // ---- 파티 찾기 로비 ----
         let listWs = null, listTimer = 0, pcVis = 'public', pcMax = 4;
+        const LB_COLS = ['#ffc93c', '#5ce1ff', '#ff6fae', '#7cffc4', '#b18cff', '#ff9a4d'];
         function renderParties(list) {
           const box = $('partyList'), empty = $('partyEmpty');
           const rows = (list || []).filter((r) => r && r.code && r.public !== false);
-          box.innerHTML = rows.map((r) => {
-            const blocked = r.count >= r.max || r.racing;
-            return '<div class="pl-card"><div style="flex:1;min-width:0"><div class="nm">' + esc(r.title || '신나게 달려볼까!') + '</div><div class="meta">방장 ' + esc(r.host || '-') + ' · ' + (r.count || 1) + '/' + (r.max || 6) + '명' + (r.racing ? ' · 경기 중' : '') + '</div></div><button type="button" class="mp-btn' + (blocked ? '' : ' pri') + '" data-code="' + esc(r.code) + '"' + (blocked ? ' disabled' : '') + '>' + (r.racing ? '경기 중' : r.count >= r.max ? '가득 참' : '입장') + '</button></div>';
+          box.innerHTML = rows.map((r, i) => {
+            const cnt = r.count || 1, max = r.max || 6, full = cnt >= max, blocked = full || r.racing;
+            const pill = r.racing ? '<span class="lb-pill race">● 경기 중</span>' : full ? '<span class="lb-pill full">가득 참</span>' : '<span class="lb-pill wait">● 대기 중</span>';
+            const seats = Array.from({ length: max }, (_, k) => '<i class="' + (k < cnt ? 'on' : '') + '"></i>').join('');
+            return '<div class="lb-card' + (blocked ? ' off' : '') + '" style="--pc:' + LB_COLS[i % LB_COLS.length] + '"><div class="t"><div style="min-width:0"><div class="nm">' + esc(r.title || '신나게 달려볼까!') + '</div><div class="host">👑 ' + esc(r.host || '-') + '</div></div>' + pill + '</div>' +
+              '<div class="b"><div class="lb-seats">' + seats + '<span>' + cnt + '/' + max + '</span></div><button type="button" class="lb-join" data-code="' + esc(r.code) + '"' + (blocked ? ' disabled' : '') + '>' + (r.racing ? '경기 중' : full ? '가득 참' : '입장 →') + '</button></div></div>';
           }).join('');
+          $('lobbyCount').textContent = '공개 파티 ' + rows.length + '개';
           empty.style.display = rows.length ? 'none' : '';
-          empty.textContent = '열려 있는 공개 파티가 없어요. 직접 파티를 만들어 보세요!';
+          empty.innerHTML = '<div class="em">🏎️</div><b>열려 있는 공개 파티가 없어요</b><span>직접 파티를 만들고 친구를 불러보세요!</span>';
         }
         function fetchParties(quiet) {
           try { if (listWs) { listWs.onclose = null; listWs.onerror = null; listWs.close(); } } catch (_) {}
-          if (!quiet) { $('partyEmpty').style.display = ''; $('partyEmpty').textContent = '열려 있는 파티를 찾는 중…'; }
+          if (!quiet) { $('partyEmpty').style.display = ''; $('partyEmpty').innerHTML = '<div class="em">📡</div><span>열려 있는 파티를 찾는 중…</span>'; }
           let s;
           try { s = new WebSocket(serverUrl()); } catch (_) { renderParties([]); setMsg('서버 주소가 올바르지 않아요.', true); return; }
           listWs = s;
@@ -8456,6 +8489,7 @@
         syncAutoAccel();
         updatePhysics(dt);
         gfxTick(dt);
+        updateStartLights(nowMs);
         puddleFx.update(dt);
         syncKartVisuals();
         {
@@ -8662,7 +8696,7 @@
         let lobbyWas = lobbyEl.classList.contains('open');
         new MutationObserver(() => {
           const now = lobbyEl.classList.contains('open');
-          if (now && !lobbyWas) setTimeout(() => { if (lobbyEl.classList.contains('open')) showTip('nick', document.querySelector('#partyLobby .nick-box'), '닉네임을 설정해보세요!', ['left', 'below', 'above'], 5000); }, 450);
+          if (now && !lobbyWas) setTimeout(() => { if (lobbyEl.classList.contains('open')) showTip('nick', document.querySelector('#partyLobby .lb-nick'), '닉네임을 설정해보세요!', ['left', 'below', 'above'], 5000); }, 450);
           if (!now) hideTip('nick');
           lobbyWas = now;
         }).observe(lobbyEl, { attributes: true, attributeFilter: ['class'] });
