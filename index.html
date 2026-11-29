@@ -4162,14 +4162,14 @@
           const road = mk(P, null, I, new THREE.MeshPhongMaterial({ map: roadTex, color: 0xb8c0cc, specular: 0x3a4250, shininess: 70, side: THREE.DoubleSide }), U);
           road.userData.road = true;
         }
-        // 코너 구간: 도로 전체 폭에 크고 넓은 회색/검정 사선 줄무늬 패턴
+        // 코너 구간: 도로 전체 폭에 크고 넓은 회색/검정 가로 줄무늬 패턴
         {
           const kOf = (i) => { const a = S[(i - 5 + n) % n], b = S[(i + 5) % n]; let d = Math.atan2(b.tz, b.tx) - Math.atan2(a.tz, a.tx); while (d > Math.PI) d -= P2; while (d < -Math.PI) d += P2; return Math.abs(d) / 34; };
           const raw = S.map((_, i) => kOf(i) > 1 / 80), on = raw.map((_, i) => { for (let k = -10; k <= 10; k++) if (raw[(i + k + n) % n]) return true; return false; });
           const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const g = cv.getContext('2d');
           g.fillStyle = '#2b2e34'; g.fillRect(0, 0, 256, 256);
           g.fillStyle = '#8d939c';
-          for (let k = -2; k < 3; k++) { g.beginPath(); g.moveTo(k * 128, 0); g.lineTo(k * 128 + 64, 0); g.lineTo(k * 128 + 64 + 256 * 0.6, 256); g.lineTo(k * 128 + 256 * 0.6, 256); g.closePath(); g.fill(); }
+          for (let y = 0; y < 256; y += 128) g.fillRect(0, y, 256, 64); // 진행 방향에 수직(보는 기준 가로) 줄무늬
           const r3 = mulberry32(13); for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${r3() < 0.5 ? '0,0,0' : '255,255,255'},${0.05 + r3() * 0.07})`; g.fillRect(r3() * 256, r3() * 256, 1 + r3() * 2, 1 + r3() * 2); }
           const ctex = new THREE.CanvasTexture(cv); ctex.wrapS = ctex.wrapT = THREE.RepeatWrapping; ctex.anisotropy = 8;
           const cmat = new THREE.MeshPhongMaterial({ map: ctex, specular: 0x30363f, shininess: 60, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
