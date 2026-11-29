@@ -1533,6 +1533,15 @@
               const now = ctx.currentTime;
               if (engineGain) engineGain.gain.setTargetAtTime(0.0001, now, 0.12);
               if (skidGain) skidGain.gain.setTargetAtTime(0.0001, now, 0.08);
+              if (sqGain) sqGain.gain.setTargetAtTime(0.0001, now, 0.06); // 드리프트 끼익 소리도 함께
+            } catch (_) {}
+          },
+          silenceSkid() { // 드리프트 소리(스키드 노이즈 + 타이어 끼익)만 끄기
+            try {
+              if (!ctx) return;
+              const now = ctx.currentTime;
+              if (skidGain) skidGain.gain.setTargetAtTime(0.0001, now, 0.06);
+              if (sqGain) sqGain.gain.setTargetAtTime(0.0001, now, 0.06);
             } catch (_) {}
           },
           updateEngine(speedRatio, isBoosting, isDrifting, driftDeg) {
@@ -3600,30 +3609,64 @@
         // 빌리지 맵 아스팔트처럼 은은한 줄무늬(번갈아 밝기) + 푸른빛 도는 짙은 회색
         const cumD = [0]; for (let i = 1; i <= n; i++) { const a = S[(i - 1) % n], b = S[i % n]; cumD.push(cumD[i - 1] + Math.hypot(b.x - a.x, b.z - a.z)); }
         const seongdoRoad = ribbon(-11, 11, 0.04, (s, i) => { if (s.y > 3 && s.y < 25.5 && Math.abs(s.ty) > 0.06) return [0.62, 0.27, 0.25]; const c = (Math.floor(cumD[((i % n) + n) % n] / 9) % 2 === 0) ? 0.24 : 0.21; return [c, c + 0.02, c + 0.05]; }, lam); seongdoRoad.userData.road = true;
-        // 도로 경계: 연석/방호벽 대신 자갈 바닥 + 작은 조약돌 (충돌 판정 wo: 13 은 그대로)
-        const gravel = (s, i) => { const g = 0.40 + 0.07 * Math.sin(i * 1.7) + 0.035 * Math.sin(i * 5.3); return [g * 1.04, g * 0.98, g * 0.86]; };
-        ribbon(-12.8, -11, 0.08, gravel, lam);
-        ribbon(11, 12.8, 0.08, gravel, lam);
+        // 도로 경계: 학교 앞 길 — 회색 화강석 경계석 + 보도블록 + 보행자 안전펜스 (충돌 판정 wo: 13 위치에 펜스)
+        //   급경사 학교 진입로(붉은 미끄럼방지 포장 구간)는 노란 '어린이보호구역' 펜스, 나머지는 초록 안전펜스
         {
-          const rp = mulberry32(5151), NP = 2400, rows = 3, list = [];
-          for (let i = 0; i < NP; i++) {
-            const sp = S[Math.floor((i / NP) * n) % n];
-            for (const side of [-1, 1]) for (let r = 0; r < rows; r++) {
-              const dist = 11.3 + r * 0.55 + rp() * 0.35, rad = 0.25 + r * 0.06 + rp() * 0.18, al = (rp() - 0.5) * 1.2;
-              list.push({ x: sp.x + sp.nx * dist * side + sp.tx * al, z: sp.z + sp.nz * dist * side + sp.tz * al, y: sp.y + 0.07 + rad * 0.12, rad });
+          const isSlope = (s) => s.y > 3 && s.y < 25.5 && Math.abs(s.ty) > 0.06;
+          const rawZ = S.map(isSlope), zone = S.map((_, i) => { for (let k = -8; k <= 8; k++) if (rawZ[(i + k + n) % n]) return true; return false; });
+          // UV 리본: 수평(보도) / 수직(펜스)
+          const uvStrip = (i0, cnt, a0, a1, y0, y1, mat, uLen, vert) => {
+            const P = [], U = [], I = [];
+            for (let k = 0; k <= cnt; k++) {
+              const i = i0 + k, s = S[((i % n) + n) % n], d = cumD[((i % n) + n) % n] + (i >= n ? cumD[n] : 0), u = d / uLen;
+              if (vert) { P.push(s.x + s.nx * a0, s.y + y0, s.z + s.nz * a0, s.x + s.nx * a0, s.y + y1, s.z + s.nz * a0); U.push(u, 0, u, 1); }
+              else { P.push(s.x + s.nx * a0, s.y + y0, s.z + s.nz * a0, s.x + s.nx * a1, s.y + y0, s.z + s.nz * a1); U.push(0, u, 1, u); }
+              if (k < cnt) { const q = k * 2; I.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
             }
-          }
-          const pebs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), list.length);
-          const pm = new THREE.Matrix4(), pq = new THREE.Quaternion(), pe = new THREE.Euler(), pc2 = new THREE.Color();
-          const tones = [0x9a948a, 0x7f7a72, 0xb2a891, 0x6d6962, 0xa89c86, 0x8c857a];
-          list.forEach((p, k) => {
-            pe.set((rp() - 0.5) * 0.5, rp() * 6.28, (rp() - 0.5) * 0.5); pq.setFromEuler(pe);
-            pm.compose(new THREE.Vector3(p.x, p.y, p.z), pq, new THREE.Vector3(p.rad * (0.9 + rp() * 0.4), p.rad * (0.2 + rp() * 0.1), p.rad * (0.9 + rp() * 0.4)));
-            pebs.setMatrixAt(k, pm);
-            pc2.setHex(tones[(rp() * tones.length) | 0]); pc2.multiplyScalar(0.85 + rp() * 0.3); pebs.setColorAt(k, pc2);
-          });
-          pebs.instanceMatrix.needsUpdate = true; pebs.instanceColor.needsUpdate = true; pebs.frustumCulled = false; pebs.receiveShadow = true; pebs.userData.lowHide = true;
-          root.add(pebs);
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+            const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; root.add(m); return m;
+          };
+          // 경계석: 윗면 + 도로 쪽 옆면 (2m마다 이음매 음영)
+          const curbC = (s, i) => { const k = Math.floor(cumD[((i % n) + n) % n] / 2) % 2 ? 0.7 : 0.76; return [k, k * 1.01, k * 1.03]; };
+          ribbon(-11.75, -11, 0.2, curbC, lam); ribbon(11, 11.75, 0.2, curbC, lam);
+          vstrip(-11, 0.03, 0.2, () => [0.58, 0.59, 0.61], lam); vstrip(11, 0.03, 0.2, () => [0.58, 0.59, 0.61], lam);
+          // 보도블록 텍스처 (연회색 + 연분홍 벽돌, 줄눈)
+          const pv = document.createElement('canvas'); pv.width = pv.height = 128;
+          { const g = pv.getContext('2d'), r2 = mulberry32(77); g.fillStyle = '#8f8a86'; g.fillRect(0, 0, 128, 128);
+            for (let y = 0; y < 8; y++) for (let x = -1; x < 5; x++) { const ox = (y % 2) * 16, v = 0.88 + r2() * 0.18, pink = r2() < 0.28;
+              g.fillStyle = pink ? `rgb(${(196 * v) | 0},${(150 * v) | 0},${(140 * v) | 0})` : `rgb(${(196 * v) | 0},${(192 * v) | 0},${(186 * v) | 0})`; g.fillRect(x * 32 + ox + 1, y * 16 + 1, 30, 14); } }
+          const pvTex = new THREE.CanvasTexture(pv); pvTex.wrapS = pvTex.wrapT = THREE.RepeatWrapping; pvTex.anisotropy = 4;
+          const pvMat = new THREE.MeshLambertMaterial({ map: pvTex, side: THREE.DoubleSide });
+          uvStrip(0, n, -13.1, -11.75, 0.15, 0, pvMat, 4.2, false); uvStrip(0, n, 11.75, 13.1, 0.15, 0, pvMat, 4.2, false);
+          // 펜스 패널 텍스처 (위·아래 가로대 + 세로 살, 투명 배경) — 재질 색으로 초록/노랑
+          const fc = document.createElement('canvas'); fc.width = 128; fc.height = 64;
+          { const g = fc.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 2, 128, 7); g.fillRect(0, 52, 128, 6); g.fillRect(0, 27, 128, 4);
+            for (let x = 4; x < 128; x += 9) g.fillRect(x, 6, 3, 50);
+            g.fillStyle = 'rgba(255,255,255,1)'; g.fillRect(0, 0, 5, 64); g.fillRect(123, 0, 5, 64); }
+          const fTex = new THREE.CanvasTexture(fc); fTex.wrapS = THREE.RepeatWrapping; fTex.anisotropy = 4;
+          const fenceMat = { 0: new THREE.MeshLambertMaterial({ map: fTex, color: 0x2e9b57, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }),
+            1: new THREE.MeshLambertMaterial({ map: fTex, color: 0xf2c230, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }) };
+          // 같은 색 구간(순환 코스)별로 펜스 리본
+          let st = 0; while (st < n && zone[st] === zone[(st - 1 + n) % n]) st++; if (st >= n) st = 0;
+          const runs = []; for (let c = 0; c < n;) { const i = (st + c) % n, v = zone[i]; let L = 0; while (c + L < n && zone[(st + c + L) % n] === v) L++; runs.push([st + c, L, v]); c += L; }
+          runs.forEach(([i0, L, v]) => { [-12.9, 12.9].forEach((off) => uvStrip(i0, L, off, 0, 0.12, 1.12, fenceMat[v ? 1 : 0], 2.4, true)); });
+          // 기둥 + 꼭대기 캡 (2.4 간격), 노란 구간은 기둥에 빨간 반사띠
+          const postsG = [], postsY = []; let last = -9;
+          for (let i = 0; i < n; i++) { if (cumD[i] - last < 2.4) continue; last = cumD[i]; const s = S[i]; [-12.9, 12.9].forEach((off) => (zone[i] ? postsY : postsG).push([s.x + s.nx * off, s.y, s.z + s.nz * off])); }
+          const postGeo = new THREE.CylinderGeometry(0.07, 0.07, 1.24, 6), M = new THREE.Matrix4();
+          [[postsG, 0x1f7a42], [postsY, 0xe0aa16]].forEach(([L, c]) => { if (!L.length) return; const im = new THREE.InstancedMesh(postGeo, new THREE.MeshLambertMaterial({ color: c }), L.length);
+            L.forEach(([x, y, z], k) => { M.makeTranslation(x, y + 0.62, z); im.setMatrixAt(k, M); }); im.castShadow = true; im.frustumCulled = false; root.add(im); });
+          if (postsY.length) { const bandG = new THREE.CylinderGeometry(0.075, 0.075, 0.14, 6), im = new THREE.InstancedMesh(bandG, new THREE.MeshBasicMaterial({ color: 0xe23b3b }), postsY.length);
+            postsY.forEach(([x, y, z], k) => { M.makeTranslation(x, y + 0.92, z); im.setMatrixAt(k, M); }); im.frustumCulled = false; root.add(im); }
+          // 노란 구간 시작: 양옆 '어린이보호구역' 표지판
+          const zsCv = document.createElement('canvas'); zsCv.width = 256; zsCv.height = 160;
+          { const g = zsCv.getContext('2d'); g.fillStyle = '#ffd23a'; g.fillRect(0, 0, 256, 160); g.strokeStyle = '#d32f2f'; g.lineWidth = 12; g.strokeRect(6, 6, 244, 148);
+            g.fillStyle = '#1b1b1b'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.fillText('어린이', 128, 66); g.fillText('보호구역', 128, 116); g.fillStyle = '#d32f2f'; g.font = 'bold 20px sans-serif'; g.fillText('SCHOOL ZONE · 30', 128, 145); }
+          const zsMat = new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(zsCv), side: THREE.DoubleSide }), zsPole = new THREE.MeshLambertMaterial({ color: 0x9aa3ad });
+          runs.filter((r) => r[2]).forEach(([i0]) => { [-1, 1].forEach((side) => { const s = S[i0 % n], off = 14.2 * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
+            const g = new THREE.Group(); g.position.set(x, s.y, z); g.rotation.y = Math.atan2(-s.tz, s.tx) - Math.PI / 2; root.add(g); // 판 정면(+Z)이 다가오는 카트 쪽
+            const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 6), zsPole); pl.position.y = 1.7; g.add(pl);
+            const bd = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), zsMat); bd.position.y = 3.1; bd.castShadow = true; g.add(bd); }); });
         }
 
         // 출발선 + 아치
@@ -5176,6 +5219,7 @@
         isCutting: false,
         cutHold: 0,
         doubleHold: 0,
+        doubleKick: 0,
         driftHold: 0,
         techHold: 0,
         techKey: '',
@@ -6001,7 +6045,14 @@
         kart.driftReadyNotified = false;
         if (isDouble) {
           audio.playDoubleDrift();
+          doubleDriftKick(dir);
         }
+      }
+      // 더블 드리프트 진입 순간: 차체를 확 틀고(시각 슬립 스냅) 진행 방향도 살짝 더 꺾음
+      function doubleDriftKick(dir) {
+        kart.heading += dir * 0.075;
+        kart.visualSlipAngle = kart.visualSlipAngle * dir > 0 ? Math.max(Math.abs(kart.visualSlipAngle), 0.5) * dir + dir * 0.2 : dir * 0.55;
+        kart.doubleKick = 0.28; // 잠깐 동안 슬립 추종을 빠르게
       }
 
       function endDriftAndCheckInstantWindow() {
@@ -6147,6 +6198,7 @@
               kart.isDoubleDrifting = true;
               kart.isDragging = false;
               audio.playDoubleDrift();
+              doubleDriftKick(dir);
             }
             kart.lastDriftComboTime = nowSec;
             kart.lastDriftComboDir = dir;
@@ -8927,14 +8979,21 @@
         setTimeText(ui.bestLapTime, best ? formatTime(best) : '--:--.--');
       }
 
+      let skidSilenced = false;
       function updatePhysics(dt) {
         if (race.phase !== 'racing') {
           if (race.phase === 'countdown') updateCountdown(frameRealDt);
           kart.speed = 0;
+          if (!skidSilenced) { audio.silenceSkid(); skidSilenced = true; } // 드리프트 중 메뉴로 나가도 소리가 남지 않게
           return;
         }
+        skidSilenced = false;
         if (race.finished) {
-          audio.silenceEngine(); // 완주 후 배기음 끄기
+          audio.silenceEngine(); // 완주 후 배기음 + 드리프트 소리 끄기
+          if (kart.isDrifting) { // 드리프트하며 완주: 드리프트 상태를 조용히 정리 (순간부스터 판정 없이)
+            kart.isDrifting = false; kart.isDragging = false; kart.isCutting = false; kart.isDoubleDrifting = false;
+            kart.driftDir = 0; kart.driftCharge = null;
+          }
           if (!inMpRace()) { kart.speed *= Math.pow(0.25, dt); return; }
           // 멀티: 골문을 지난 뒤에도 그대로 굴러가며 서서히 감속 (조작 입력은 무시, 일반 물리로 이동)
           kart.speed *= Math.pow(0.55, dt);
@@ -9096,7 +9155,7 @@
                 } else if (kart.isDoubleDrifting) {
                   turnMult = holdingSame ? 1.68 : 1.05;
                   if (kart.doubleHold > 0.55) turnMult *= 1.22; // 0.55초 뒤 방향전환률 상승
-                  targetSlip = kart.driftDir * 0.54;
+                  targetSlip = kart.driftDir * 0.74; // 일반 드리프트(0.45)보다 차체가 확 틀어짐
                   slideRatio = 0.32;
                 } else {
                   turnMult = holdingSame ? 1.12 : 0.78;
@@ -9113,7 +9172,8 @@
 
                 // 반대 방향으로 연속 드리프트 시 차체가 확 꺾이지 않도록 전환 속도를 제한해 부드럽게 넘어가게 함
                 const slipFlip = kart.visualSlipAngle * targetSlip < 0;
-                let slipStep = (targetSlip - kart.visualSlipAngle) * Math.min(1, dt * (slipFlip ? 4.2 : 8.0));
+                if (kart.doubleKick > 0) kart.doubleKick -= dt;
+                let slipStep = (targetSlip - kart.visualSlipAngle) * Math.min(1, dt * (slipFlip ? 4.2 : kart.doubleKick > 0 ? 16.0 : 8.0));
                 if (slipFlip) {
                   const maxSlipStep = 2.1 * dt; // 최대 약 2.1 rad/s
                   slipStep = Math.max(-maxSlipStep, Math.min(maxSlipStep, slipStep));
@@ -9588,7 +9648,7 @@
 
         // 코너 쏠림(Roll) & 가속/드리프트 피치(Pitch)
         const targetRoll = kart.isDrifting
-          ? -kart.driftDir * (kart.isDoubleDrifting ? 0.24 : 0.17)
+          ? -kart.driftDir * (kart.isDoubleDrifting ? 0.3 : 0.17)
           : -((inputState.LEFT ? 1 : 0) - (inputState.RIGHT ? 1 : 0)) * 0.045;
         const targetPitch = (kart.isDrifting ? 0.035 : inputState.ACCEL ? 0.022 : 0) + (MAPS[currentMapId].hill ? (kart.grade || 0) * 0.9 : 0);
 
