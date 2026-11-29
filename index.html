@@ -4932,7 +4932,9 @@
           // 뉴커팅은 원래 드리프트 방향키를 '누른 채로' 반대키를 같이 눌러야만 성립.
           // 원래 방향키를 떼고 반대키로 빠르게 바꾼 경우(드리프트+우 → 드리프트+좌)는 반대 방향 드리프트로 처리
           const heldKey = (d) => (d === 1 ? inputState.LEFT : inputState.RIGHT);
-          if (kart.isDrifting && inputState.DRIFT && dir === -kart.driftDir && heldKey(kart.driftDir)) {
+          // 모바일(터치)은 좌우 버튼을 동시에 누를 수 없으므로, DRIFT 버튼을 누른 채 반대 방향 버튼만 눌러도 뉴커팅
+          const touchCut = activeTouchButtons[action].size > 0 && activeTouchButtons.DRIFT.size > 0;
+          if (kart.isDrifting && inputState.DRIFT && dir === -kart.driftDir && (heldKey(kart.driftDir) || touchCut)) {
             // 드리프트 중 반대 방향키를 동시에 누르면 즉시 뉴커팅 기능으로 진입
             if (!kart.isCutting) {
               kart.isCutting = true;
@@ -4948,7 +4950,7 @@
             Math.abs(kart.speed) > 10 &&
             kart.recentDriftTimer > 0 &&
             dir === -kart.recentDriftDir &&
-            heldKey(kart.recentDriftDir)
+            (heldKey(kart.recentDriftDir) || touchCut)
           ) {
             // Shift를 살짝 먼저 뗐더라도 기존 방향키를 누른 채 0.34초 내 반대키 입력 시 즉시 뉴커팅 진입
             startDriftWithDir(kart.recentDriftDir, false);
@@ -8734,7 +8736,7 @@
           tip: '급커브·헤어핀에서 특히 강력해요. 게이지 충전도 일반 드리프트보다 조금 더 빨라요.' },
         { id: 'cut', icon: '✂️', name: '뉴커팅', lv: 3, ac: '#5ce1ff', keys: [K('Shift', 1), OP('+'), K('→'), OP('누른 채'), K('←', 1)],
           desc: '드리프트 방향키를 누른 채로 반대 방향키를 함께 누르면, 차체가 틀어진 채 그대로 직진해요. 게이지가 가장 빨리 차서 순간부스터를 크게 노릴 수 있어요.',
-          tip: '원래 방향키를 먼저 떼고 반대키로 바꾸면 뉴커팅이 아니라 반대 방향 드리프트가 돼요. 두 키를 꼭 함께 누르세요!' },
+          tip: '키보드: 원래 방향키를 먼저 떼고 반대키로 바꾸면 뉴커팅이 아니라 반대 방향 드리프트가 돼요. 두 키를 꼭 함께 누르세요! 모바일: DRIFT 버튼을 누른 채 반대 방향 버튼만 누르면 뉴커팅이에요.' },
         { id: 'instant', icon: '💥', name: '순간부스터', lv: 2, ac: '#ff9a4d', keys: [OP('25° 이상 드리프트 종료 →'), K('W'), OP('뗐다'), K('W', 1), OP('누르기')],
           desc: '충분히 꺾은 드리프트를 끝낸 직후 1.5초 안에 가속키를 뗐다 다시 누르면 짧고 강한 부스트가 터져요.',
           tip: '뉴커팅을 섞은 드리프트 뒤의 순간부스터는 더 길고 강해요.' },
