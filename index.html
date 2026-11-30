@@ -6038,37 +6038,84 @@
         const dTrack = (x, z) => { if (disc) return Math.max(0, Math.hypot(x, z) - disc); let m = 1e9; for (const q of pts) { const d = (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z); if (d < m) m = d; } return Math.sqrt(m); };
         const fxs = [];
         // ---- 1) 나무: 흔들림 셰이더 + 트랙 근처 나무 잎 디테일
+        //   잎은 실제 나무 모델의 '잎 부분 면' 위에 붙여 배치 (면 넓이 비례로 점을 뽑고, 표면에서 살짝만 띄워 면 기울기에 맞춰 비늘처럼 눕힘)
+        //   → 원뿔형 소나무·납작한 수관에서도 잎이 공중에 뜨지 않음
         const canopies = [], M4 = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3();
+        const surfCache = new Map(); // geometry → 잎 부분 삼각형 목록
+        const foliageTris = (geo, h) => {
+          if (surfCache.has(geo)) return surfCache.get(geo);
+          const pos = geo.getAttribute('position'), col = geo.getAttribute('color'), idx = geo.index;
+          const tris = []; let total = 0;
+          const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), N = new THREE.Vector3();
+          const nT = idx ? idx.count / 3 : pos.count / 3;
+          for (let t = 0; t < nT; t++) {
+            const ia = idx ? idx.getX(t * 3) : t * 3, ib = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, ic = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+            A.fromBufferAttribute(pos, ia); B.fromBufferAttribute(pos, ib); C.fromBufferAttribute(pos, ic);
+            if ((A.y + B.y + C.y) / 3 < h * 0.38) continue;                        // 아래쪽 = 줄기
+            N.crossVectors(e1.subVectors(B, A), e2.subVectors(C, A)); const area = N.length() * 0.5; if (area < 1e-4) continue;
+            N.normalize(); if (N.y < -0.45) continue;                              // 수관 밑면 제외
+            let r = 0.3, g = 0.5, b = 0.2;
+            if (col) { r = (col.getX(ia) + col.getX(ib) + col.getX(ic)) / 3; g = (col.getY(ia) + col.getY(ib) + col.getY(ic)) / 3; b = (col.getZ(ia) + col.getZ(ib) + col.getZ(ic)) / 3; }
+            if (r > g * 1.1 && b < g * 0.75) continue;                             // 갈색 = 줄기·가지
+            total += area; tris.push({ a: A.clone(), b: B.clone(), c: C.clone(), n: N.clone(), cum: total, cr: r, cg: g, cb: b }); // (색은 cr/cg/cb: 꼭짓점 b와 이름 겹침 방지)
+          }
+          const out = { tris, total }; surfCache.set(geo, out); return out;
+        };
+        const trees = []; // 잎을 붙일 트랙 근처 나무 인스턴스
         root.traverse((o) => {
           if (!o.isInstancedMesh || !o.userData.foliage) return;
           const geo = o.geometry; if (!geo.boundingBox) geo.computeBoundingBox();
           const bb = geo.boundingBox, h = Math.max(0.5, bb.max.y), w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
           const topDisp = Math.min(0.55, Math.max(0.14, h * 0.035)), amp = topDisp / (h * h);
           o.material = swayify(o.material.clone(), { y0: Math.min(1.5, h * 0.2), amp, fl: h > 6 ? 0.06 : 0.035 });
-          // 수관 색: 위쪽 정점들의 평균 색
+          // 수관 색: 위쪽 정점들의 평균 색 (떨어지는 잎 색)
           const col = geo.getAttribute('color'), pos = geo.getAttribute('position'), cc = new THREE.Color(0, 0, 0); let cn = 0;
           if (col) for (let i = 0; i < pos.count; i++) if (pos.getY(i) > h * 0.55) { cc.r += col.getX(i); cc.g += col.getY(i); cc.b += col.getZ(i); cn++; }
           if (cn) cc.multiplyScalar(1 / cn); else cc.setRGB(0.3, 0.5, 0.2);
+          const surf = foliageTris(geo, h), tint = new THREE.Color();
           for (let i = 0; i < o.count; i++) {
             o.getMatrixAt(i, M4); M4.decompose(P, Q, Sc);
             if (dTrack(P.x, P.z) > (isPractice ? 45 : 62)) continue;
-            canopies.push({ x: P.x, y: P.y, z: P.z, cy: h * 0.66 * Sc.y, r: w * 0.4 * Sc.x, sx: Sc.x, sy: Sc.y, amp, col: cc, ph: swPhase(P.x, P.z) });
+            const ph = swPhase(P.x, P.z);
+            canopies.push({ x: P.x, y: P.y, z: P.z, cy: h * 0.66 * Sc.y, r: w * 0.4 * Sc.x, sx: Sc.x, sy: Sc.y, amp, col: cc, ph });
+            if (surf.tris.length) {
+              if (o.instanceColor) tint.fromBufferAttribute(o.instanceColor, i); else tint.setRGB(1, 1, 1);
+              const area = surf.total * Sc.x * Math.max(Sc.x, Sc.y);
+              trees.push({ m: M4.clone(), sx: Sc.x, amp, ph, surf, tint: tint.clone(), n: Math.max(18, Math.min(150, Math.round(area * 3.2))) });
+            }
           }
         });
         if (canopies.length) {
-          let total = 0; canopies.forEach((c) => { c.n = Math.max(18, Math.min(130, Math.round(c.r * c.r * 2.4))); total += c.n; });
-          const lg = leafGeo.clone(), sw = new Float32Array(total * 2);
-          const leaves = new THREE.InstancedMesh(lg, swayify(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { leaf: true, fl: 0.1 }), total);
+          let total = 0; trees.forEach((t) => { total += t.n; });
+          const lg = leafGeo.clone(), sw = new Float32Array(Math.max(1, total) * 2);
+          const leaves = new THREE.InstancedMesh(lg, swayify(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), { leaf: true, fl: 0.1 }), Math.max(1, total));
           const D = new THREE.Object3D(), lc = new THREE.Color(); let k = 0;
-          canopies.forEach((c) => {
-            for (let j = 0; j < c.n; j++, k++) {
-              const u = rnd() * 1.7 - 0.7, th = rnd() * Math.PI * 2, sq = Math.sqrt(1 - u * u), rr = c.r * (1.0 + rnd() * 0.2);
-              const dx = sq * Math.cos(th) * rr, dy = u * rr * 0.85, dz = sq * Math.sin(th) * rr;
-              D.position.set(c.x + dx, c.y + c.cy + dy, c.z + dz);
-              D.rotation.set(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28); D.scale.setScalar((1.2 + rnd() * 0.8) * Math.max(0.8, c.sx));
-              D.updateMatrix(); leaves.setMatrixAt(k, D.matrix);
-              const v = 1.0 + rnd() * 0.55; lc.copy(c.col).multiplyScalar(v); lc.r = Math.min(1, lc.r * (0.95 + rnd() * 0.1)); leaves.setColorAt(k, lc);
-              const hLocal = (c.cy + dy) / c.sy; sw[k * 2] = c.amp * hLocal * hLocal * c.sx; sw[k * 2 + 1] = c.ph;
+          const lp = new THREE.Vector3(), wp = new THREE.Vector3(), wn = new THREE.Vector3(), nm = new THREE.Matrix3();
+          const ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0), LM = new THREE.Matrix4();
+          trees.forEach((t) => {
+            nm.getNormalMatrix(t.m);
+            for (let j = 0; j < t.n; j++, k++) {
+              // 넓이 비례로 삼각형 선택 → 삼각형 안 임의의 점
+              const target = rnd() * t.surf.total, list = t.surf.tris;
+              let lo = 0, hi = list.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid].cum < target) lo = mid + 1; else hi = mid; }
+              const tr = list[lo]; let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+              lp.copy(tr.a).addScaledVector(ax.subVectors(tr.b, tr.a), u).addScaledVector(ay.subVectors(tr.c, tr.a), v);
+              const hLocal = lp.y;
+              wp.copy(lp).applyMatrix4(t.m); wn.copy(tr.n).applyMatrix3(nm).normalize();
+              // 잎 방향: 면에 눕히되 끝이 아래로 처지고 바깥으로 살짝 들림 (비늘처럼)
+              ay.copy(DOWN).addScaledVector(wn, -DOWN.dot(wn));
+              if (ay.lengthSq() < 0.02) ay.set(rnd() - 0.5, 0, rnd() - 0.5); // 꼭대기: 아무 방향
+              ay.addScaledVector(wn, -ay.dot(wn)).normalize();
+              const sp = (rnd() - 0.5) * 1.6; ay.applyAxisAngle(wn, sp);               // 면 안에서 방향 흩뜨림
+              const lift = 0.3 + rnd() * 0.3; ay.multiplyScalar(Math.cos(lift)).addScaledVector(wn, Math.sin(lift)).normalize();
+              az.copy(wn).addScaledVector(ay, -wn.dot(ay)).normalize(); ax.crossVectors(ay, az).normalize();
+              const sc = (0.5 + rnd() * 0.3) * Math.min(1.3, Math.max(0.8, t.sx)); // 큰 나무도 잎이 너무 커져 가장자리로 삐죽 나오지 않게
+              LM.makeBasis(ax.multiplyScalar(sc), ay.multiplyScalar(sc), az.multiplyScalar(sc));
+              LM.setPosition(wp.addScaledVector(wn, 0.04));
+              leaves.setMatrixAt(k, LM);
+              const tone = rnd() < 0.35 ? 0.72 + rnd() * 0.12 : 1.08 + rnd() * 0.3; // 어두운 잎 · 밝은 잎을 섞어 입체감
+              lc.setRGB(tr.cr * t.tint.r, tr.cg * t.tint.g, tr.cb * t.tint.b).multiplyScalar(tone); leaves.setColorAt(k, lc);
+              sw[k * 2] = t.amp * hLocal * hLocal * t.sx; sw[k * 2 + 1] = t.ph;
             }
           });
           lg.setAttribute('aSw', new THREE.InstancedBufferAttribute(sw, 2));
