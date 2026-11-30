@@ -9919,8 +9919,8 @@
         const ring = (r) => AX.map((_, i) => pt(i, r).map((v) => v.toFixed(1)).join(',')).join(' ');
         const toPts = (arr) => arr.map((r, i) => pt(i, r).map((v) => v.toFixed(1)).join(',')).join(' ');
         let cur = AX.map(() => 0.12), cmpCur = AX.map(() => 0.12), anim = 0, shownKey = '', cmpMode = false, cmpId = null;
-        // 비교 대상이 기준(현재 카트)보다 높으면 초록 ▲, 낮으면 빨강 ▼
-        const arrow = (base, other) => Math.abs(other - base) < 1e-6 ? '<span class="d eq">=</span>' : other > base ? '<span class="d up">▲</span>' : '<span class="d dn">▼</span>';
+        // 기준(현재 카트)이 비교 대상보다 높으면 초록 ▲, 낮으면 빨강 ▼ (기준 카트 입장에서 유리/불리)
+        const arrow = (base, other) => Math.abs(other - base) < 1e-6 ? '<span class="d eq">=</span>' : base > other ? '<span class="d up">▲</span>' : '<span class="d dn">▼</span>';
         const pips = (n, col) => '<span class="gs-pips" style="--pc:' + col + '">' + [1, 2, 3].map((k) => '<i class="' + (k <= n ? 'on' : '') + '"></i>').join('') + '</span>';
         function frame() {
           const id = currentVehicle, inf = INF(id), st = ST(id), cmp = cmpId ? ST(cmpId) : null, cinf = cmpId ? INF(cmpId) : null;
