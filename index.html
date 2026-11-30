@@ -168,6 +168,14 @@
       opacity:0; transform:translateY(-8px) scale(.97); transition:opacity .25s, transform .25s; }
     .g-stats.show { opacity:1; transform:none; }
     .g-stats .gs-top { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; }
+    .g-stats .gs-tr { display:flex; align-items:center; gap:6px; }
+    .g-stats .gs-min { pointer-events:auto; width:24px; height:24px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; font-size:16px; font-weight:900; line-height:1; cursor:pointer; color:#fff; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.25); }
+    .g-stats .gs-min:hover { background:rgba(255,255,255,.2); }
+    /* 접힌 스탯 창: 이름 · 타입 · + 버튼만 */
+    .g-stats.min { width:auto; padding:9px 10px 9px 14px; }
+    .g-stats.min > :not(.gs-top) { display:none !important; }
+    .g-stats.min .gs-top { align-items:center; gap:12px; }
+    .g-stats.min .gs-name { font-size:17px; }
     .g-stats .gs-name { font-family:'Black Han Sans', 'Noto Sans KR', sans-serif; font-size:21px; line-height:1.05; color:#fff; transform:skewX(-8deg); transform-origin:left; text-shadow:2px 2px 0 #10213f; }
     .g-stats .gs-type { font-size:10px; font-weight:800; letter-spacing:.14em; padding:4px 8px; border-radius:999px; background:var(--gsc); color:#10131c; white-space:nowrap; }
     .g-stats .gs-spd { display:flex; align-items:baseline; gap:6px; margin-top:10px; }
@@ -6418,18 +6426,18 @@
 
       // 탈것별 성능: 최고속도(속력) 민트 < 블레이드 < 파라곤9 / 부스터 성능 (바이크: 충전 +33%, 부스터 지속 2.1초, 부스터 가속 46, 보유 3칸)
       const VEH_STATS = {
-        // turn: 코너링(방향전환률 배율) — 팬텀 엣지(1.15) > 골든 스톰 블레이드(1.12) > 파라곤9(1.08) > 민트 로드스터(1.0)
+        // turn: 코너링(방향전환률 배율) — 팬텀 엣지(1.15) > 골든 스톰 블레이드(1.12) > 블랙 펜리르(1.08) > 파라곤9(1.06) > 민트 로드스터(1.0)
         kart: { maxSpeed: 51, charge: 1, nitroTime: 2.6, boostAccel: 42, maxBoost: 2, turn: 1.0 },
         bike: { maxSpeed: 52.5, charge: 1.33, nitroTime: 2.1, boostAccel: 43.7, maxBoost: 3, turn: 1.12 },
         // 파라곤9: 게이지 충전 -11%, 부스터 지속·가속은 카트보다 소폭 상향
-        paragon9: { maxSpeed: 54, charge: 0.89, nitroTime: 2.9, boostAccel: 45, maxBoost: 2, turn: 1.08 },
+        paragon9: { maxSpeed: 54, charge: 0.89, nitroTime: 2.9, boostAccel: 45, maxBoost: 2, turn: 1.06 },
         // 팬텀 엣지: 코너링 최상(1.15) · 속력 2위 · 충전 +10%, 대신 부스터 지속이 짧음
         edge: { maxSpeed: 53, charge: 1.1, nitroTime: 2.4, boostAccel: 44, maxBoost: 2, turn: 1.15 },
         // 덕9: 순간부스터 특화 — inst: 순간부스터 지속 배율(1.4배), instSpeed: 순간부스터 최고속도 배율(190.9%), noCutBonus: 뉴커팅 후 순간부스터 강화(지속·속도) 없음
         //       출발부스터 강화 — startTime: 지속(기본 1.7초), startPow: 최고속도 배율(기본 152%), startKick: 출발 순간 속도(기본 최고속도의 35%)
         dog9: { maxSpeed: 199 / 3.8, charge: 0.99, nitroTime: 1.99, boostAccel: 39.9, maxBoost: 2, turn: 0.99, inst: 1.4, instSpeed: 1.909, noCutBonus: true, startTime: 1.9, startPow: 1.9, startKick: 0.6 },
-        // 블랙 펜리르: 스피드 타입 — 최고속력 1위(207km/h), 코너링·충전은 파라곤9보다 조금 낮음
-        fenrir: { maxSpeed: 54.5, charge: 0.86, nitroTime: 2.7, boostAccel: 45.5, maxBoost: 2, turn: 1.06 }
+        // 블랙 펜리르: 스피드 타입 — 최고속력 1위(207km/h), 코너링은 파라곤9보다 조금 높고 충전·부스터 지속은 낮음
+        fenrir: { maxSpeed: 54.5, charge: 0.86, nitroTime: 2.7, boostAccel: 45.5, maxBoost: 2, turn: 1.08 }
       };
       const vehStat = () => VEH_STATS[currentVehicle] || VEH_STATS.kart;
       // 미리보기 카메라 거리용 경계 상자: userData.noFit 이 붙은 하위 트리(숨은 이펙트)는 제외
@@ -9901,6 +9909,19 @@
       // 차고 카트 능력치 카드: 5각 레이더 차트(속력·코너링·부스터 충전/지속/가속)(카트 전환 시 모핑) + 항목별 수치·다른 카트 대비 표시
       const garageStats = (() => {
         const el = document.getElementById('gStats'), cmpBtn = document.getElementById('gCompareBtn');
+        // 스탯 창 접기(−) / 펼치기(+): 상태는 브라우저에 기억
+        let statsMin = false; try { statsMin = localStorage.getItem('kkudeokStatsMin') === '1'; } catch (_) {}
+        el.classList.toggle('min', statsMin);
+        const minBtn = () => '<button type="button" class="gs-min" aria-expanded="' + !statsMin + '" aria-label="' + (statsMin ? '스탯 창 펼치기' : '스탯 창 접기') + '" title="' + (statsMin ? '펼치기' : '접기') + '">' + (statsMin ? '+' : '−') + '</button>';
+        el.addEventListener('pointerdown', (e) => { if (e.target.closest('.gs-min')) e.stopPropagation(); });
+        el.addEventListener('click', (e) => {
+          const b = e.target.closest('.gs-min'); if (!b) return;
+          e.stopPropagation();
+          statsMin = !statsMin; el.classList.toggle('min', statsMin);
+          try { localStorage.setItem('kkudeokStatsMin', statsMin ? '1' : '0'); } catch (_) {}
+          b.textContent = statsMin ? '+' : '−'; b.setAttribute('aria-expanded', String(!statsMin));
+          b.setAttribute('aria-label', statsMin ? '스탯 창 펼치기' : '스탯 창 접기'); b.title = statsMin ? '펼치기' : '접기';
+        });
         const INFO = { kart: { name: '민트 로드스터', type: 'BALANCE', c: '#5ce1ff' }, bike: { name: '골든 스톰 블레이드', type: 'BOOSTER', c: '#ffc93c' }, paragon9: { name: '파라곤9', type: 'SPEED', c: '#ff5a6e' }, edge: { name: '팬텀 엣지', type: 'HANDLING', c: '#b388ff' }, dog9: { name: '덕9', type: 'INSTANT', c: '#ff9248' }, fenrir: { name: '블랙 펜리르', type: 'SPEED', c: '#e8283f' } };
         const AX = [
           { k: '속력', f: (s) => s.maxSpeed, lo: 49, hi: 55, txt: (s) => Math.round(s.maxSpeed * 3.8) + ' km/h' },
@@ -9919,8 +9940,8 @@
         const ring = (r) => AX.map((_, i) => pt(i, r).map((v) => v.toFixed(1)).join(',')).join(' ');
         const toPts = (arr) => arr.map((r, i) => pt(i, r).map((v) => v.toFixed(1)).join(',')).join(' ');
         let cur = AX.map(() => 0.12), cmpCur = AX.map(() => 0.12), anim = 0, shownKey = '', cmpMode = false, cmpId = null;
-        // 비교 대상이 기준(현재 카트)보다 높으면 초록 ▲, 낮으면 빨강 ▼
-        const arrow = (base, other) => Math.abs(other - base) < 1e-6 ? '<span class="d eq">=</span>' : other > base ? '<span class="d up">▲</span>' : '<span class="d dn">▼</span>';
+        // 기준(현재 카트)이 비교 대상보다 높으면 초록 ▲, 낮으면 빨강 ▼ (기준 카트 입장에서 유리/불리)
+        const arrow = (base, other) => Math.abs(other - base) < 1e-6 ? '<span class="d eq">=</span>' : base > other ? '<span class="d up">▲</span>' : '<span class="d dn">▼</span>';
         const pips = (n, col) => '<span class="gs-pips" style="--pc:' + col + '">' + [1, 2, 3].map((k) => '<i class="' + (k <= n ? 'on' : '') + '"></i>').join('') + '</span>';
         function frame() {
           const id = currentVehicle, inf = INF(id), st = ST(id), cmp = cmpId ? ST(cmpId) : null, cinf = cmpId ? INF(cmpId) : null;
@@ -9937,7 +9958,7 @@
             (cmp ? '<span class="c"><i style="background:' + cinf.c + '"></i>' + cinf.name + '</span>' : '<span class="pick">비교할 카트를 왼쪽에서 고르세요</span>') + '</div>' : '';
           const spdCmp = cmp ? '<span class="gs-vs">vs <em style="color:' + cinf.c + '">' + Math.round(cmp.maxSpeed * 3.8) + '</em>' + arrow(st.maxSpeed, cmp.maxSpeed) + '</span>' : '';
           el.style.setProperty('--gsc', inf.c); el.classList.toggle('cmp', !!cmp);
-          el.innerHTML = '<div class="gs-top"><div class="gs-name">' + inf.name + '</div><span class="gs-type">' + inf.type + '</span></div>' +
+          el.innerHTML = '<div class="gs-top"><div class="gs-name">' + inf.name + '</div><span class="gs-tr"><span class="gs-type">' + inf.type + '</span>' + minBtn() + '</span></div>' +
             '<div class="gs-spd"><b>' + Math.round(st.maxSpeed * 3.8) + '</b><span>km/h 최고속력</span>' + spdCmp + '</div>' + legend +
             '<svg viewBox="0 0 260 205" aria-hidden="true">' + [0.25, 0.5, 0.75, 1].map((r) => '<polygon points="' + ring(r) + '" fill="' + (r === 1 ? 'rgba(255,255,255,.04)' : 'none') + '" stroke="rgba(255,255,255,' + (r === 1 ? 0.28 : 0.12) + ')" stroke-width="1"/>').join('') +
             AX.map((_, i) => { const [x, y] = pt(i, 1); return '<line x1="' + CX + '" y1="' + CY + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="rgba(255,255,255,.12)"/>'; }).join('') +
