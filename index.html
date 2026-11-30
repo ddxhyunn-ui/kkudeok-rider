@@ -5638,6 +5638,7 @@
         kart.afterDragTimer = 0;
         kart.instantBoostTimer = 0;
         kart.nitroBoostTimer = 0;
+        kart.startBoostAt = 0;
       }
 
       function resetFullRace(toMenu) {
@@ -5672,6 +5673,7 @@
         kart.afterDragTimer = 0;
         kart.instantBoostTimer = 0;
         kart.instantBoostChargedMax = false;
+        kart.startBoostAt = 0;
         kart.boosterGauge = 0;
         kart.driftGaugeGain = 0;
         kart.boosterCount = 0;
@@ -5738,9 +5740,11 @@
       function applyStartBoost() {
         if (race.startBoostGiven) return;
         race.startBoostGiven = true;
-        kart.instantBoostTimer = 1.7;
-        kart.instantBoostPower = 1.52;
-        kart.speed = Math.max(kart.speed, kart.maxSpeed * 0.35);
+        const vs = vehStat();
+        kart.instantBoostTimer = vs.startTime || 1.7;
+        kart.instantBoostPower = vs.startPow || 1.52;
+        kart.speed = Math.max(kart.speed, kart.maxSpeed * (vs.startKick || 0.35));
+        kart.startBoostAt = performance.now(); kart.startBoostDur = kart.instantBoostTimer; // 출발부스터 연출용
         audio.playInstantBoost(true);
       }
 
@@ -6283,10 +6287,12 @@
         paragon9: { maxSpeed: 54, charge: 0.89, nitroTime: 2.9, boostAccel: 45, maxBoost: 2, turn: 1.08 },
         // 팬텀 엣지: 코너링 최상(1.15) · 속력 2위 · 충전 +10%, 대신 부스터 지속이 짧음
         edge: { maxSpeed: 53, charge: 1.1, nitroTime: 2.4, boostAccel: 44, maxBoost: 2, turn: 1.15 },
-        // 덕9: 순간부스터 특화 — inst: 순간부스터 지속 배율(1.4배), instSpeed: 순간부스터 최고속도 배율(165%, 커팅은 +10%p)
-        dog9: { maxSpeed: 52, charge: 1.0, nitroTime: 2.5, boostAccel: 43, maxBoost: 2, turn: 1.06, inst: 1.4, instSpeed: 1.65 }
+        // 덕9: 순간부스터 특화 — inst: 순간부스터 지속 배율(1.4배), instSpeed: 순간부스터 최고속도 배율(187.5%, 커팅은 +10%p)
+        //       출발부스터 강화 — startTime: 지속(기본 1.7초), startPow: 최고속도 배율(기본 152%), startKick: 출발 순간 속도(기본 최고속도의 35%)
+        dog9: { maxSpeed: 52, charge: 1.0, nitroTime: 2.5, boostAccel: 43, maxBoost: 2, turn: 1.06, inst: 1.4, instSpeed: 1.875, startTime: 2.6, startPow: 1.75, startKick: 0.6 }
       };
       const vehStat = () => VEH_STATS[currentVehicle] || VEH_STATS.kart;
+      const pctTxt = (v) => { const p = Math.round(v * 1000) / 10; return (p % 1 ? p.toFixed(1) : String(p)) + '%'; }; // 187.5% 처럼 소수 한 자리까지
 
       // 카트 카드 우측 상단 (i) 버튼: 탈것 성능 보기
       (function setupVehInfo() {
@@ -6298,7 +6304,8 @@
           { label: '부스터 충전 속도', val: Math.round(st.charge * 100) + '%', pct: st.charge / 1.4 },
           { label: '부스터 지속 시간', val: fmt(st.nitroTime) + '초', pct: st.nitroTime / 3.2 },
           { label: '부스터 가속', val: fmt(st.boostAccel), pct: st.boostAccel / 50 }
-        ].concat(st.instSpeed ? [{ label: '순간부스터 속도', val: Math.round(st.instSpeed * 100) + '%', pct: st.instSpeed / 1.8 }] : []);
+        ].concat(st.instSpeed ? [{ label: '순간부스터 속도', val: pctTxt(st.instSpeed), pct: st.instSpeed / 2 }] : [])
+          .concat(st.startPow ? [{ label: '출발 부스터', val: pctTxt(st.startPow) + ' · ' + fmt(st.startTime) + '초', pct: st.startPow / 2 }] : []);
         const closeAll = () => document.querySelectorAll('.veh-card.info-open').forEach((c) => c.classList.remove('info-open'));
         document.querySelectorAll('.veh-card').forEach((card) => {
           const id = card.dataset.veh, st = VEH_STATS[id];
@@ -8414,30 +8421,64 @@
           const m = new THREE.Mesh(streakGeo, addMat(0xe8fbff)); m.visible = false; fx.add(m);
           return { m, age: 1, life: 0.26 };
         });
-        const LENS_E0 = new THREE.Color(0x0a3a50), LENS_E1 = new THREE.Color(0x8ffcff);
-        let dash = 0, ringAcc = 0, starAcc = 0, streakAcc = 0, ringSide = 1, wasDash = false;
+        const LENS_E0 = new THREE.Color(0x0a3a50), LENS_E1 = new THREE.Color(0x8ffcff), LENS_E2 = new THREE.Color(0xffd060);
+        // 출발부스터 전용: 바닥 충격파 고리 · 흙먼지 · 발사 섬광 (몸이 뜨고 돌아도 바닥에 남도록 root 기준)
+        const groundFx = new THREE.Group(); root.add(groundFx);
+        const gRingGeo = new THREE.RingGeometry(0.82, 1, 48);
+        const gRings = Array.from({ length: 4 }, (_, i) => {
+          const m = new THREE.Mesh(gRingGeo, addMat(i % 2 ? 0xffffff : 0xffc23a)); m.rotation.x = -Math.PI / 2; m.visible = false; groundFx.add(m);
+          return { m, age: 1, life: 0.6 };
+        });
+        const dustGeo = new THREE.SphereGeometry(1, 10, 8);
+        const dusts = Array.from({ length: 16 }, (_, i) => {
+          const m = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({ color: i % 3 ? 0xe9d6b4 : 0xcdb38a, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; groundFx.add(m);
+          return { m, age: 1, life: 0.7, vx: 0, vz: 0, vy: 0 };
+        });
+        const flash = ell(1, 1, 1, addMat(0xffe7a0), -0.3, 1.3, 0, groundFx); flash.castShadow = false; flash.visible = false;
+        const AURA_I = [new THREE.Color(0x3fc8ff), new THREE.Color(0xbff6ff)], AURA_S = [new THREE.Color(0xff9a1a), new THREE.Color(0xfff0a0)];
+        const RING_I = [0xffffff, 0x9ff3ff], RING_S = [0xfff3c0, 0xffb020], STAR_S = [0xffd84a, 0xffffff, 0xff9a3c, 0xfff3b0];
+        let dash = 0, ringAcc = 0, starAcc = 0, streakAcc = 0, ringSide = 1, wasDash = false, wasStart = false, startW = 0;
         const spawn = (pool) => pool.reduce((a, b) => (b.age / b.life > a.age / a.life ? b : a));
+        let fxStart = false;
         const fireRing = (scaleBoost) => {
-          const r = spawn(rings); r.age = 0; r.z = 0.3 * ringSide; ringSide = -ringSide; r.x0 = -1.12; r.big = scaleBoost || 1; return r;
+          const r = spawn(rings); r.age = 0; r.z = 0.3 * ringSide; ringSide = -ringSide; r.x0 = -1.12; r.big = scaleBoost || 1;
+          r.m.material.color.setHex((fxStart ? RING_S : RING_I)[ringSide > 0 ? 0 : 1]); return r;
         };
-        const fxUpdate = (dt, on) => {
+        // 출발부스터 발사 순간: 바닥 충격파 3겹 + 흙먼지 사방으로 + 섬광
+        const launchBurst = () => {
+          gRings.forEach((g, n) => { g.age = -n * 0.12; });
+          dusts.forEach((u, n) => {
+            const a = (n / dusts.length) * Math.PI * 2 + Math.random() * 0.3, sp = 3 + Math.random() * 3;
+            u.age = -Math.random() * 0.08; u.life = 0.55 + Math.random() * 0.35;
+            u.m.position.set(-0.6 + Math.cos(a) * 0.6, 0.2, Math.sin(a) * 0.6);
+            u.vx = Math.cos(a) * sp - 2.5; u.vz = Math.sin(a) * sp; u.vy = 0.8 + Math.random() * 1.6;
+          });
+          flash.userData.age = 0;
+        };
+        flash.userData.age = 1;
+        const fxUpdate = (dt, on, isStart) => {
           dash += ((on ? 1 : 0) - dash) * Math.min(1, dt * (on ? 10 : 5));
-          if (on && !wasDash) { for (let n = 0; n < 4; n++) fireRing(1.6).age = n * 0.05; } // 발동 순간 큰 충격파 4겹
-          wasDash = on;
+          startW += ((isStart ? 1 : 0) - startW) * Math.min(1, dt * 8);
+          fxStart = isStart;
+          if (isStart && !wasStart) { launchBurst(); for (let n = 0; n < 5; n++) fireRing(2).age = n * 0.06; }
+          else if (on && !wasDash) { for (let n = 0; n < 4; n++) fireRing(1.6).age = n * 0.05; } // 발동 순간 큰 충격파 4겹
+          wasDash = on; wasStart = isStart;
           const t = wagT;
           auras.forEach((m, i) => {
             const pul = 1 + Math.sin(t * (22 + i * 9)) * 0.05;
-            m.material.opacity = dash * (i ? 0.2 : 0.16) * (0.8 + 0.2 * Math.sin(t * 31 + i));
+            m.material.color.copy(AURA_I[i]).lerp(AURA_S[i], startW);
+            m.material.opacity = dash * (i ? 0.2 : 0.16) * (0.8 + 0.2 * Math.sin(t * 31 + i)) * (1 + startW * 0.5);
             m.scale.set((i ? 1.72 : 1.95) * pul, (i ? 0.94 : 1.08) * pul, (i ? 0.84 : 0.98) * pul);
             m.visible = m.material.opacity > 0.005;
           });
-          lens.emissive.copy(LENS_E0).lerp(LENS_E1, dash * (0.75 + 0.25 * Math.sin(t * 25)));
+          lens.emissive.copy(LENS_E0).lerp(startW > 0.5 ? LENS_E2 : LENS_E1, dash * (0.75 + 0.25 * Math.sin(t * 25)));
           if (on) {
             ringAcc += dt; while (ringAcc > 0.075) { ringAcc -= 0.075; fireRing(1); }
             starAcc += dt;
             while (starAcc > 0.022) {
               starAcc -= 0.022;
               const st = spawn(stars); st.age = 0; st.life = 0.35 + Math.random() * 0.3;
+              if (fxStart) st.m.material.color.setHex(STAR_S[(Math.random() * STAR_S.length) | 0]); else st.m.material.color.setHex(STAR_C[(Math.random() * STAR_C.length) | 0]);
               const sd = Math.random() < 0.5 ? 1 : -1;
               st.m.position.set(-1.6 + Math.random() * 2.8, 0.5 + Math.random() * 1.8, sd * (0.55 + Math.random() * 0.5));
               st.vx = -(6 + Math.random() * 6); st.vy = (Math.random() - 0.3) * 1.6; st.spin = 8 + Math.random() * 10;
@@ -8475,8 +8516,36 @@
             sk.m.scale.set(0.6 + q * 1.4, 1, 1);
             sk.m.material.opacity = Math.sin(q * Math.PI) * 0.7 * dash;
           });
-          // 로켓 플라스마 불꽃을 더 길고 굵게
-          flames.forEach((f) => { const p = f.userData.plasma; if (p) p.scale.set(1 + dash * 0.7, 1 + dash * 0.3, 1 + dash * 0.3); });
+          // 로켓 플라스마 불꽃을 더 길고 굵게 / 출발부스터는 황금 로켓 불꽃을 2배 가까이 길게
+          flames.forEach((f) => {
+            const p = f.userData.plasma, fi = f.userData.fire;
+            if (p) p.scale.set(1 + dash * 0.7, 1 + dash * 0.3, 1 + dash * 0.3);
+            if (fi) fi.scale.set(1 + startW * 1.1, 1 + startW * 0.5, 1 + startW * 0.5);
+            if (isStart && f.visible && fi && p) { fi.visible = true; p.visible = false; }
+          });
+          // 바닥 충격파 · 흙먼지 · 섬광
+          gRings.forEach((g) => {
+            if (g.age >= g.life) { g.m.visible = false; return; }
+            g.age += dt; if (g.age < 0) { g.m.visible = false; return; }
+            const q = Math.min(1, g.age / g.life);
+            g.m.visible = true; g.m.position.set(-0.5, 0.06, 0);
+            g.m.scale.setScalar(0.8 + q * 6.5);
+            g.m.material.opacity = (1 - q) * (1 - q) * 0.9;
+          });
+          dusts.forEach((u) => {
+            if (u.age >= u.life) { u.m.visible = false; return; }
+            u.age += dt; if (u.age < 0) { u.m.visible = false; return; }
+            const q = Math.min(1, u.age / u.life);
+            u.m.visible = true;
+            u.m.position.x += u.vx * dt; u.m.position.z += u.vz * dt; u.m.position.y += u.vy * dt;
+            u.vx *= 1 - dt * 2.5; u.vz *= 1 - dt * 2.5; u.vy -= dt * 2.2;
+            u.m.scale.setScalar(0.25 + q * 0.75);
+            u.m.material.opacity = (1 - q) * 0.75;
+          });
+          if (flash.userData.age < 0.32) {
+            flash.userData.age += dt; const q = Math.min(1, flash.userData.age / 0.32);
+            flash.visible = true; flash.scale.setScalar(1 + q * 1.8); flash.material.opacity = (1 - q) * (1 - q) * 0.45;
+          } else flash.visible = false;
         };
 
         // ---- 달리기 애니메이션: 속도에 비례한 로터리 갤럽 (순간부스터 중엔 하늘을 나는 대시 포즈로 블렌드)
@@ -8492,7 +8561,10 @@
           wagT += dt;
           // 순간부스터 단독 발동 중(부스터·부스터존 아님)일 때만 대시 연출
           const instOn = !!(k && k.instantBoostTimer > 0 && !(k.nitroBoostTimer > 0) && !(k.padBoostTimer > 0));
-          fxUpdate(dt, instOn);
+          // 출발부스터: applyStartBoost가 남긴 시각 기준 (지속시간 안 + 순간부스터 타이머가 살아있을 때)
+          const sT = k && k.startBoostAt ? (now - k.startBoostAt) / 1000 : 99;
+          const startOn = !!(instOn && sT < ((k && k.startBoostDur) || 0));
+          fxUpdate(dt, instOn, startOn);
           const d = dash, wig = Math.sin(wagT * 26);
           legs.forEach((l) => {
             const a = gPh + l.off * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
@@ -8519,6 +8591,22 @@
           // 혀 · 스카프 펄럭임
           tongue.rotation.z = Math.sin(wagT * (16 + d * 14)) * (0.18 * run + 0.15 * d) - 0.1 - d * 0.3;
           scarves.forEach((g, i) => { g.rotation.z = 0.25 + run * 0.6 + d * 0.5 + Math.sin(wagT * (20 + i * 3 + d * 18) + i) * (0.08 + 0.12 * run + 0.1 * d); g.rotation.y = 0.15 * (i ? -1 : 1); });
+          // 출발부스터 모션: 웅크림(0~0.12초) → 로켓처럼 솟구치며 공중 한 바퀴 회전(배럴 롤) → 착지 없이 대시 활공
+          if (startOn) {
+            const cr = sT < 0.12 ? Math.sin((sT / 0.12) * Math.PI / 2) : Math.max(0, 1 - (sT - 0.12) / 0.08);
+            const L = Math.min(1, Math.max(0, (sT - 0.08) / 0.8)), arc = Math.sin(Math.PI * L);
+            const R0 = Math.min(1, Math.max(0, (sT - 0.18) / 0.5)), roll = R0 * R0 * (3 - 2 * R0);
+            dog.position.y += arc * 0.85 - cr * 0.2;
+            dog.rotation.z += cr * 0.14 + 0.38 * arc * (1 - L);
+            // 몸 중심(높이 ≈1.15)을 축으로 회전하도록 위치 보정
+            const th = roll * Math.PI * 2, RC = 1.15;
+            dog.rotation.x = th; dog.position.y += RC * (1 - Math.cos(th)); dog.position.z = -RC * Math.sin(th);
+            hb.rotation.z += 0.25 * arc * (1 - L);
+            legs.forEach((l) => {
+              if (l.front) { l.pivot.rotation.z = mix(l.pivot.rotation.z, 0.25, cr); l.knee.rotation.z = mix(l.knee.rotation.z, -1.0, cr); }
+              else { l.pivot.rotation.z = mix(l.pivot.rotation.z, -0.35, cr); l.knee.rotation.z = mix(l.knee.rotation.z, 1.3, cr); }
+            });
+          } else { dog.rotation.x = 0; dog.position.z = 0; }
         };
 
         root.visible = false; scene.add(root);
@@ -9328,7 +9416,8 @@
         ];
         const SLOT = { k: '부스터 칸수', f: (s) => s.maxBoost };
         // 순간부스터 속도 (순간부스터 특화 카트인 덕9의 능력치 카드에만 표시)
-        const INST = { k: '순간부스터 속도', f: (s) => s.instSpeed || 1.54, txt: (s) => Math.round((s.instSpeed || 1.54) * 100) + '%' };
+        const INST = { k: '순간부스터 속도', f: (s) => s.instSpeed || 1.54, txt: (s) => pctTxt(s.instSpeed || 1.54) };
+        const START = { k: '출발 부스터', f: (s) => (s.startPow || 1.52) * (s.startTime || 1.7), txt: (s) => pctTxt(s.startPow || 1.52) + ' · ' + (s.startTime || 1.7).toFixed(1) + '초' };
         const norm = (a, s) => Math.max(0.12, Math.min(1, 0.18 + 0.82 * (a.f(s) - a.lo) / (a.hi - a.lo)));
         const ST = (id) => VEH_STATS[id] || VEH_STATS.kart, INF = (id) => INFO[id] || INFO.kart;
         const CX = 130, CY = 104, R = 70, ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / AX.length, pt = (i, r) => [CX + Math.cos(ang(i)) * R * r, CY + Math.sin(ang(i)) * R * r];
@@ -9346,6 +9435,7 @@
             return '<div class="gs-row"><span class="k">' + a.k + '</span><span class="v">' + v + '</span></div>';
           }).join('') +
             (st.instSpeed ? '<div class="gs-row wide"><span class="k">' + INST.k + '</span><span class="v">' + INST.txt(st) + (cmp ? '<span class="to">→</span><span class="cv">' + INST.txt(cmp) + '</span>' + arrow(INST.f(st), INST.f(cmp)) : '') + '</span></div>' : '') +
+            (st.startPow ? '<div class="gs-row wide"><span class="k">' + START.k + '</span><span class="v">' + START.txt(st) + (cmp ? '<span class="to">→</span><span class="cv">' + START.txt(cmp) + '</span>' + arrow(START.f(st), START.f(cmp)) : '') + '</span></div>' : '') +
             '<div class="gs-row wide"><span class="k">' + SLOT.k + '</span><span class="gs-slot">' + pips(SLOT.f(st), inf.c) +
             (cmp ? '<span class="to">→</span>' + pips(SLOT.f(cmp), cinf.c) + arrow(SLOT.f(st), SLOT.f(cmp)) : '') + '</span></div>';
           const legend = cmpMode ? '<div class="gs-legend">' + '<span><i style="background:' + inf.c + '"></i>' + inf.name + ' (기준)</span>' +
@@ -10001,7 +10091,8 @@
         if (kart.padBoostTimer > 0) boostMult = Math.max(boostMult, 1.78);
         if (kart.instantBoostTimer > 0) boostMult = Math.max(boostMult, kart.instantBoostPower);
         // 부스터존 + 순간부스터 동시 사용: 부스터존 최고속도보다 2km/h 더 빠르게
-        if (kart.padBoostTimer > 0 && kart.instantBoostTimer > 0) boostMult = 1.78 + (2 / 3.8) / kart.maxSpeed;
+        // (순간부스터가 그보다 빠른 카트(덕9)는 순간부스터 속도 유지)
+        if (kart.padBoostTimer > 0 && kart.instantBoostTimer > 0) boostMult = Math.max(1.78 + (2 / 3.8) / kart.maxSpeed, kart.instantBoostPower);
 
         // 부스터 + 끌기: 추가 속도 소폭
         const nitroDragBonus = (kart.nitroBoostTimer > 0 && kart.isDrifting && kart.isDragging) ? 1.04 : 1;
