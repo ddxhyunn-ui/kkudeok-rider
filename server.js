@@ -28,7 +28,7 @@ let nextId = 1;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const RACE_TIMEOUT = 15 * 60 * 1000;
 const COUNTDOWN_MS = +process.env.CD_MS || 10000; // 1등 완주 후 나머지 라이더 제한 시간
-const LOAD_TIMEOUT_MS = +process.env.LOAD_MS || 30000; // 출발 전 로딩: 모두 준비되지 않아도 이 시간이 지나면 출발
+const LOAD_TIMEOUT_MS = +process.env.LOAD_MS || 15000; // 출발 전 로딩: 모두 준비되지 않아도 이 시간이 지나면 출발
 
 const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const clean = (t, n, d) => { const v = String(t == null ? '' : t).replace(/[<>&"'\u0000-\u001f]/g, '').trim().slice(0, n); return v || d; };

@@ -100,6 +100,7 @@
       transition: opacity 0.16s ease;
     }
     #speedLinesOverlay { overflow: hidden; }
+    body.gfx-ultra #speedLinesOverlay { display:none !important; } /* 최저: 화면 전체 바람 효과 끔 */
     #speedLinesOverlay::before { content: ''; position: absolute; inset: -30%;
       background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.38) 0deg .7deg, transparent .7deg 5deg, rgba(255,214,120,.3) 5deg 5.6deg, transparent 5.6deg 13deg);
       animation: windZoom .32s linear infinite alternate; }
@@ -783,7 +784,7 @@
           <div class="set-row"><span class="nm">모바일 키</span><button id="setTcEdit" type="button" class="glass rounded-xl px-4 py-2.5 text-sm cursor-pointer flex-1" style="font-weight:700">키 배치 편집</button></div>
           <div class="text-xs" style="color:var(--muted);margin:-2px 0 6px 108px">키를 드래그해 옮기고, 위쪽 슬라이더로 크기를 조절해요</div>
           <div class="set-sec">성능</div>
-          <div class="set-row"><span class="nm">그래픽</span><div class="seg flex-1" id="setGfx" role="radiogroup" aria-label="그래픽 수준"><button type="button" data-g="0">저</button><button type="button" data-g="1">중</button><button type="button" data-g="2">고</button></div></div>
+          <div class="set-row"><span class="nm">그래픽</span><div class="seg flex-1" id="setGfx" role="radiogroup" aria-label="그래픽 수준"><button type="button" data-g="-1">최저</button><button type="button" data-g="0">저</button><button type="button" data-g="1">중</button><button type="button" data-g="2">고</button></div></div>
           <div class="text-xs" style="color:var(--muted);margin:-2px 0 6px 108px"><span id="setGfxDesc"></span></div>
           <div class="set-sec">이펙트</div>
           <div class="set-row"><span class="nm">바람 효과</span><input id="setWind" type="range" min="0" max="100" step="1" value="50" aria-label="부스터 바람 효과 정도"><span id="setWindVal" class="val">100%</span></div>
@@ -1150,7 +1151,7 @@
         ['music', 'sfx', 'wind', 'cone'].forEach((k) => { if (typeof sv[k] === 'number') gameSettings[k] = Math.min(1, Math.max(0, sv[k])); });
         if (typeof sv.ui === 'number') gameSettings.ui = Math.min(1.5, Math.max(0.7, sv.ui));
         if (sv.low) gameSettings.low = 1; // 저사양 모드 (구버전 저장값)
-        gameSettings.gfx = (sv.gfx === 0 || sv.gfx === 1 || sv.gfx === 2) ? sv.gfx : (sv.low ? 0 : 1); // 그래픽 수준 0 저 / 1 중 / 2 고
+        gameSettings.gfx = (sv.gfx === -1 || sv.gfx === 0 || sv.gfx === 1 || sv.gfx === 2) ? sv.gfx : (sv.low ? 0 : 1); // 그래픽 수준 -1 최저 / 0 저 / 1 중 / 2 고
         if (sv.tc && typeof sv.tc === 'object') { // 모바일 키 배치 {id:{x,y,s}} (x,y = 화면 비율 중심좌표, s = 크기 배율)
           const tc = {}, cl = (v, a, b) => Math.min(b, Math.max(a, v));
           ['steer', 'gauge', 'instant', 'boost', 'drift', 'toggle'].forEach((id) => {
@@ -1908,7 +1909,7 @@
 
       const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.8, 2600);
 
-      const renderer = new THREE.WebGLRenderer({ antialias: gameSettings.gfx !== 0, powerPreference: 'high-performance' }); // 저사양: 안티에일리어싱 끔 (다시 시작 시 적용)
+      const renderer = new THREE.WebGLRenderer({ antialias: gameSettings.gfx > 0, powerPreference: 'high-performance' }); // 저사양: 안티에일리어싱 끔 (다시 시작 시 적용)
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.shadowMap.enabled = true;
@@ -4962,6 +4963,27 @@
             }`
         }));
         sea.rotation.x = -Math.PI / 2; sea.position.y = SB.water; sea.frustumCulled = false; root.add(sea);
+        // 최저 그래픽용 가벼운 바다: 파도 법선·하늘 반사 계산 없이 프레넬 그라데이션 + 해 반짝임 + 파도 거품만
+        sea.userData.ultraMat = new THREE.ShaderMaterial({
+          uniforms: waterU,
+          vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+          fragmentShader: `
+            uniform float uTime; uniform vec3 uSun; varying vec3 vW;
+            float shore(float x){ return 228.0 + 28.0 * sin(x / 195.0) + 13.0 * sin(x / 70.0 + 1.0); }
+            void main(){
+              float dsh = vW.z - shore(vW.x);
+              if (dsh < -40.0) discard;
+              vec3 V = normalize(vW - cameraPosition);
+              float fres = 0.05 + 0.95 * pow(1.0 - max(-V.y, 0.0), 4.0);
+              float sh = 1.0 - smoothstep(-15.0, 110.0, dsh);
+              vec3 col = mix(mix(vec3(0.17, 0.12, 0.30), vec3(0.42, 0.36, 0.46), sh), vec3(0.98, 0.6, 0.46), clamp(fres, 0.0, 0.9));
+              vec3 R = vec3(V.x, -V.y, V.z);
+              col += vec3(1.0, 0.68, 0.32) * pow(max(dot(R, uSun), 0.0), 40.0) * 0.7;
+              float wave = sin(dsh * 0.2 - uTime * 1.25);
+              float foam = smoothstep(0.86, 0.985, wave) * (1.0 - smoothstep(-12.0, 30.0, dsh)) + (1.0 - smoothstep(-17.0, -11.0, dsh)) * 0.85;
+              gl_FragColor = vec4(mix(col, vec3(1.0, 0.88, 0.82), clamp(foam, 0.0, 1.0) * 0.7), 1.0);
+            }`
+        });
 
         // ---- 리본 헬퍼
         const cumD = [0]; for (let i = 1; i < n; i++) { const a = S[i - 1], b = S[i]; cumD.push(cumD[i - 1] + Math.hypot(b.x - a.x, b.z - a.z)); }
@@ -5950,7 +5972,8 @@
       //   고: 나뭇잎 흔들림(셰이더) + 트랙 근처 나무 잎사귀 디테일 + 떨어지는 잎 + 도로 광택 + 맵별 디테일, 그림자 해상도↑
       // --------------------------------------------------------------------------
       const gfxWind = { uWindT: { value: 0 }, uWind: { value: 0 } };
-      const gfxLevel = () => (gameSettings.gfx === 0 || gameSettings.gfx === 2 ? gameSettings.gfx : 1);
+      const gfxLevel = () => (gameSettings.gfx === -1 || gameSettings.gfx === 0 || gameSettings.gfx === 2 ? gameSettings.gfx : 1);
+      const gfxUltra = () => gameSettings.gfx === -1; // 최저: 갤럭시탭 S6 Lite 같은 보급형 태블릿에서 30fps 목표
       const f5 = (v) => Number(v).toFixed(5);
       // 버텍스 셰이더에 바람 흔들림 주입. mode 'tree': 높이²에 비례해 휘청 + 잎 떨림 / 'leaf': 인스턴스 속성 aSw(진폭, 위상)로 나무와 같이 흔들리며 팔랑
       function swayify(mat, o) {
@@ -6115,7 +6138,7 @@
       let gfxShadowSize = 0;
       function applyGfx() {
         const lv = gfxLevel(), hi = lv === 2;
-        gameSettings.low = lv === 0 ? 1 : 0;
+        gameSettings.low = lv <= 0 ? 1 : 0;
         if (hi && MAPS[currentMapId] && MAPS[currentMapId].built) buildHighDetail(currentMapId, MAPS[currentMapId].root);
         gfxWind.uWind.value = hi ? 1 : 0;
         const sz = hi ? 4096 : 2048;
@@ -6129,7 +6152,9 @@
         applyGfx();
         const low = !!gameSettings.low;
         const shadowChanged = renderer.shadowMap.enabled === low;
-        renderer.setPixelRatio(low ? 0.85 : Math.min(window.devicePixelRatio || 1, 2)); // 저사양: 렌더 해상도 0.85배
+        const ultra = gfxUltra();
+        renderer.setPixelRatio(ultra ? 0.6 : low ? 0.85 : Math.min(window.devicePixelRatio || 1, 2)); // 저사양 0.85배 · 최저 0.6배
+        document.body.classList.toggle('gfx-ultra', ultra);
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.shadowMap.enabled = !low;
         dirLight.castShadow = !low;
@@ -6137,34 +6162,73 @@
           if (o.userData && o.userData.lowHide) o.visible = !low;
           if (shadowChanged && o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; });
         });
-        try { lowReduce(low); } catch (err) { console.warn('low-spec reduce failed', err); }
+        try { lowReduce(ultra ? 2 : low ? 1 : 0); } catch (err) { console.warn('low-spec reduce failed', err); }
+        try { ultraMaterials(ultra); } catch (err) { console.warn('ultra materials failed', err); }
       }
-      // 저사양: 현재 맵에서 트랙과 먼 것부터 줄이기 (맵마다 처음 한 번 계산해 캐시, 저사양을 끄면 원래대로 복원)
-      //   - 나무·풀숲 같은 식생 인스턴스(40개 이상): 트랙 35 안쪽은 그대로, 35~90은 1/2, 그 밖은 1/4만 남김
-      //   - 트랙에서 먼 작은 소품(반지름 2.5 미만은 40 밖, 6 미만은 110 밖)은 숨김 → 드로우콜 감소
-      function lowReduce(low) {
+      // 최저: 현재 맵의 Phong/Standard 재질(픽셀마다 조명)을 Lambert(정점마다 조명)로 바꾸고, userData.ultraMat 이 있으면 그 가벼운 재질로 교체
+      //   (카트는 그대로, 맵만 / 끄면 원래 재질로 복원)
+      const ultraLamCache = new WeakMap();
+      function ultraLambert(m) {
+        if (!m || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || !(m.isMeshPhongMaterial || m.isMeshStandardMaterial)) return m;
+        let l = ultraLamCache.get(m);
+        if (!l) {
+          l = new THREE.MeshLambertMaterial({ color: m.color, map: m.map || null, emissive: m.emissive || 0x000000, emissiveMap: m.emissiveMap || null, vertexColors: m.vertexColors,
+            side: m.side, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, depthWrite: m.depthWrite, depthTest: m.depthTest, fog: m.fog, polygonOffset: m.polygonOffset,
+            polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
+          ultraLamCache.set(m, l);
+        }
+        return l;
+      }
+      function ultraMaterials(on) {
+        const m = MAPS[currentMapId];
+        if (!m || !m.root || !!m.root.userData.ultraOn === on) return;
+        m.root.userData.ultraOn = on;
+        m.root.traverse((o) => {
+          if (!o.isMesh && !o.isInstancedMesh) return;
+          if (on) {
+            if (o.userData.origMat) return;
+            const nm = o.userData.ultraMat || (Array.isArray(o.material) ? o.material.map(ultraLambert) : ultraLambert(o.material));
+            if (nm !== o.material && !(Array.isArray(nm) && nm.every((x, i) => x === o.material[i]))) { o.userData.origMat = o.material; o.material = nm; }
+          } else if (o.userData.origMat) { o.material = o.userData.origMat; delete o.userData.origMat; }
+        });
+      }
+      // 저사양: 현재 맵에서 트랙과 먼 것부터 줄이기 (맵마다 처음 한 번 거리를 계산해 캐시, 끄면 원래대로 복원)
+      //   mode 1 (저):   식생 인스턴스 트랙 35 안쪽 그대로 · 35~90은 1/2 · 그 밖은 1/4 / 작은 소품: 반지름 2.5 미만은 40 밖, 6 미만은 110 밖 숨김
+      //   mode 2 (최저): 식생 35 안쪽 그대로 · 35~90은 1/3 · 그 밖은 1/6 / 작은 소품: 반지름 3.5 미만은 25 밖, 8 미만은 70 밖 숨김
+      const lowKeep = (d, i, mode) => {
+        const h = Math.imul(i + 1, 2654435761) >>> 0;
+        if (d < 35) return true;
+        return mode === 2 ? (d < 90 ? h % 3 === 0 : h % 6 === 0) : (d < 90 ? (h & 1) === 0 : (h & 3) === 0);
+      };
+      const lowCulled = (p, mode) => (mode === 2 ? (p.r < 3.5 && p.d > 25) || (p.r < 8 && p.d > 70) : (p.r < 2.5 && p.d > 40) || (p.r < 6 && p.d > 110));
+      function lowReduce(mode) {
         const m = MAPS[currentMapId];
         if (!m || !m.root) return;
         const root = m.root;
-        if (low && !root.userData.lowPrep) root.userData.lowPrep = lowPrepare(root);
+        if (mode && !root.userData.lowPrep) root.userData.lowPrep = lowPrepare(root);
         const prep = root.userData.lowPrep;
-        if (!prep || prep.low === low) return;
-        prep.low = low;
+        if (!prep || prep.mode === mode) return;
+        prep.mode = mode;
         prep.inst.forEach((r) => {
           const im = r.mesh, mat = im.instanceMatrix.array, col = im.instanceColor ? im.instanceColor.array : null;
-          if (low) {
-            r.keep.forEach((src, j) => {
+          let keep = null;
+          if (mode) {
+            keep = r.keeps[mode] || (r.keeps[mode] = (() => { const k = []; for (let i = 0; i < r.count; i++) if (lowKeep(r.d[i], i, mode)) k.push(i); return k; })());
+            if (keep.length > r.count * 0.9) keep = null;
+          }
+          if (keep) {
+            keep.forEach((src, j) => {
               for (let q = 0; q < 16; q++) mat[j * 16 + q] = r.mat[src * 16 + q];
               if (col && r.col) for (let q = 0; q < 3; q++) col[j * 3 + q] = r.col[src * 3 + q];
             });
-            im.count = r.keep.length;
+            im.count = keep.length;
           } else {
             mat.set(r.mat); if (col && r.col) col.set(r.col);
             im.count = r.count;
           }
           im.instanceMatrix.needsUpdate = true; if (col) im.instanceColor.needsUpdate = true;
         });
-        prep.cull.forEach((o) => { o.visible = !low; });
+        prep.props.forEach((p) => { p.o.visible = !(mode && lowCulled(p, mode)); });
       }
       function lowPrepare(root) {
         root.updateMatrixWorld(true);
@@ -6175,7 +6239,7 @@
           for (let i = 0; i < xs.length; i++) { const dx = xs[i] - x, dz = zs[i] - z, d = dx * dx + dz * dz; if (d < best) best = d; }
           return Math.sqrt(best);
         };
-        const inst = [], cull = [];
+        const inst = [], props = [];
         const M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Sphere();
         root.traverse((o) => {
           if (o.isInstancedMesh) {
@@ -6183,14 +6247,9 @@
             if (o.count < 40 || !o.visible || (o.userData && o.userData.lowHide) || !o.material || Array.isArray(o.material) || !o.material.vertexColors) return;
             const g = o.geometry;
             if (Object.keys(g.attributes).some((k) => g.attributes[k].isInstancedBufferAttribute)) return; // 인스턴스별 속성이 있는 메시는 건드리지 않음
-            const keep = [];
-            for (let i = 0; i < o.count; i++) {
-              o.getMatrixAt(i, M); P.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld);
-              const d = dist(P.x, P.z), h = Math.imul(i + 1, 2654435761) >>> 0;
-              if (d < 35 || (d < 90 && (h & 1) === 0) || (h & 3) === 0) keep.push(i);
-            }
-            if (keep.length > o.count * 0.9) return;
-            inst.push({ mesh: o, count: o.count, keep, mat: o.instanceMatrix.array.slice(), col: o.instanceColor ? o.instanceColor.array.slice() : null });
+            const d = new Float32Array(o.count);
+            for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); P.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld); d[i] = dist(P.x, P.z); }
+            inst.push({ mesh: o, count: o.count, d, keeps: {}, mat: o.instanceMatrix.array.slice(), col: o.instanceColor ? o.instanceColor.array.slice() : null });
             return;
           }
           if (!o.isMesh || !o.visible || (o.userData && o.userData.lowHide)) return;
@@ -6200,11 +6259,11 @@
           if (!g.boundingSphere) g.computeBoundingSphere();
           if (!g.boundingSphere) return;
           S.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
-          if (S.radius >= 6) return;
+          if (S.radius >= 8) return;
           const d = dist(S.center.x, S.center.z) - S.radius;
-          if ((S.radius < 2.5 && d > 40) || d > 110) cull.push(o);
+          if (d > 25) props.push({ o, r: S.radius, d });
         });
-        return { inst, cull, low: false };
+        return { inst, props, mode: 0 };
       }
       function dShadowSet(d) {
         const c = dirLight.shadow.camera;
@@ -9641,7 +9700,7 @@
         });
         let last = 0, failed = false;
         return function render(nowMs) {
-          if (failed || nowMs - last < (gameSettings.low ? 250 : 40)) return; // 저사양: 카드 미리보기 갱신 간격 늘림
+          if (failed || nowMs - last < (gfxUltra() ? 1000 : gameSettings.low ? 250 : 40)) return; // 저사양 · 최저: 카드 미리보기 갱신 간격 늘림
           last = nowMs;
           try {
             const prevTarget = renderer.getRenderTarget();
@@ -10045,8 +10104,8 @@
 
         // kind: 'puff'(크고 옅은 연기) | 'core'(타이어 고무 탄 짙은 연기) | 'grit'(잔 먼지 알갱이)
         function spawnSmoke(pos, kind, tintHex, outX, outZ, backX, backZ, power) {
-          if (particles.length > (gameSettings.low ? 70 : MAX_PARTICLES)) return;
-          if (gameSettings.low && Math.random() < 0.5) return; // 저사양: 연기 절반만 생성
+          if (particles.length > (gfxUltra() ? 24 : gameSettings.low ? 70 : MAX_PARTICLES)) return;
+          if (gameSettings.low && Math.random() < (gfxUltra() ? 0.75 : 0.5)) return; // 저사양: 연기 절반 · 최저: 1/4만 생성
           const isCore = kind === 'core', isGrit = kind === 'grit';
           smokeTint.setHex(tintHex);
           if (isCore) smokeTint.setHex(0x59606e);
@@ -11430,7 +11489,7 @@
           if (failed) return;
           try {
             const now = performance.now(), dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
-            holdT = someoneBehind() ? HOLD : Math.max(0, holdT - dt);
+            holdT = !gfxUltra() && someoneBehind() ? HOLD : Math.max(0, holdT - dt); // 최저: 백미러 끔 (장면을 한 번 더 그려야 해서)
             const vis = holdT > 0 && race.phase === 'racing';
             if (vis !== on) { on = vis; el.classList.toggle('on', vis); }
             if (!vis) return;
@@ -11453,6 +11512,7 @@
         };
       })();
 
+      let mmLastMs = 0;
       function animate(nowMs) {
         requestAnimationFrame(animate);
         if (gamePaused && !pauseSoft) { lastFrameTime = nowMs; return; }
@@ -11474,7 +11534,7 @@
         updateCamera(dt);
         updateHUD(nowMs, dt);
         updateTouchHud();
-        renderMinimap();
+        if (!gfxUltra() || nowMs - mmLastMs > 100) { mmLastMs = nowMs; renderMinimap(); } // 최저: 미니맵은 0.1초마다
         updateEnvironment(nowMs * 0.001);
 
         if (vehOpen) { garagePreview(nowMs); garage3d.render(nowMs); }
@@ -11510,10 +11570,10 @@
       bind('sfx', 'setSfx', 'setSfxVal', (v) => K.audio.setSfxVolume(v), () => { try { K.audio.playBoosterReady(); } catch (_) {} });
       bind('ui', 'setUi', 'setUiVal', (v) => document.documentElement.style.setProperty('--ui-scale', String(v)));
       const gfxSeg = document.getElementById('setGfx'), gfxDesc = document.getElementById('setGfxDesc');
-      const GFX_DESC = ['그림자·구름·바닥 자갈을 없애고 먼 나무·소품과 연기를 줄이고 해상도를 낮춰 낮은 사양에서도 부드럽게 달려요 (계단 현상 보정 끄기는 다시 시작하면 적용돼요)', '기본 그래픽이에요', '흔들리는 나뭇잎·떨어지는 잎·풀·도로 광택·선명한 그림자 (고사양 기기 권장)'];
-      const paintGfx = () => { const g = K.gameSettings.gfx === 0 || K.gameSettings.gfx === 2 ? K.gameSettings.gfx : 1; [...gfxSeg.children].forEach((b) => { const on = +b.dataset.g === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); gfxDesc.textContent = GFX_DESC[g]; };
+      const GFX_DESC = { '-1': '학교 태블릿 같은 보급형 기기용: 해상도를 크게 낮추고 조명·바다를 단순하게, 나무·소품·연기를 더 줄이고 화면 바람 효과와 백미러를 꺼요', 0: '그림자·구름·바닥 자갈을 없애고 먼 나무·소품과 연기를 줄이고 해상도를 낮춰 낮은 사양에서도 부드럽게 달려요 (계단 현상 보정 끄기는 다시 시작하면 적용돼요)', 1: '기본 그래픽이에요', 2: '흔들리는 나뭇잎·떨어지는 잎·풀·도로 광택·선명한 그림자 (고사양 기기 권장)' };
+      const paintGfx = () => { const g = [-1, 0, 2].includes(K.gameSettings.gfx) ? K.gameSettings.gfx : 1; [...gfxSeg.children].forEach((b) => { const on = +b.dataset.g === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); gfxDesc.textContent = GFX_DESC[g]; };
       paintGfx();
-      gfxSeg.addEventListener('click', (e) => { const b = e.target.closest('button[data-g]'); if (!b) return; K.gameSettings.gfx = +b.dataset.g; K.gameSettings.low = K.gameSettings.gfx === 0 ? 1 : 0; paintGfx(); K.saveSettings(); try { K.applyLowSpec(); } catch (_) {} });
+      gfxSeg.addEventListener('click', (e) => { const b = e.target.closest('button[data-g]'); if (!b) return; K.gameSettings.gfx = +b.dataset.g; K.gameSettings.low = K.gameSettings.gfx <= 0 ? 1 : 0; paintGfx(); K.saveSettings(); try { K.applyLowSpec(); } catch (_) {} });
       bind('wind', 'setWind', 'setWindVal');
       bind('cone', 'setCone', 'setConeVal');
       // 모든 랭크 초기화 (실수 방지: 3초 안에 한 번 더 누르면 실행)
@@ -11653,7 +11713,7 @@
         return B.classList.contains('in-menu') && !B.classList.contains('mp-screen') && !B.classList.contains('tc-edit') && !sm.classList.contains('open')
           && sMenu && sMenu.style.display !== 'none' && sMenu.style.opacity !== '0';
       };
-      function menuTip() { if (K.gameSettings.gfx === 0 || !menuTipOk()) return; showTip('menu', G('settingsBtn'), '버벅이면 그래픽을 낮춰보세요!', ['right', 'below', 'above'], 5000); }
+      function menuTip() { if (K.gameSettings.gfx <= 0 || !menuTipOk()) return; showTip('menu', G('settingsBtn'), '버벅이면 그래픽을 낮춰보세요!', ['right', 'below', 'above'], 5000); }
       G('settingsBtn').addEventListener('click', () => hideTip('menu'));
       // 메인메뉴의 다른 버튼(타임어택/멀티/차고/도움말 등)을 눌러도 팝업 닫기
       document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button, [role="button"]')) hideTip('menu'); }, true);
