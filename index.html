@@ -168,6 +168,14 @@
       opacity:0; transform:translateY(-8px) scale(.97); transition:opacity .25s, transform .25s; }
     .g-stats.show { opacity:1; transform:none; }
     .g-stats .gs-top { display:flex; align-items:flex-end; justify-content:space-between; gap:8px; }
+    .g-stats .gs-tr { display:flex; align-items:center; gap:6px; }
+    .g-stats .gs-min { pointer-events:auto; width:24px; height:24px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; font-size:16px; font-weight:900; line-height:1; cursor:pointer; color:#fff; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.25); }
+    .g-stats .gs-min:hover { background:rgba(255,255,255,.2); }
+    /* 접힌 스탯 창: 이름 · 타입 · + 버튼만 */
+    .g-stats.min { width:auto; padding:9px 10px 9px 14px; }
+    .g-stats.min > :not(.gs-top) { display:none !important; }
+    .g-stats.min .gs-top { align-items:center; gap:12px; }
+    .g-stats.min .gs-name { font-size:17px; }
     .g-stats .gs-name { font-family:'Black Han Sans', 'Noto Sans KR', sans-serif; font-size:21px; line-height:1.05; color:#fff; transform:skewX(-8deg); transform-origin:left; text-shadow:2px 2px 0 #10213f; }
     .g-stats .gs-type { font-size:10px; font-weight:800; letter-spacing:.14em; padding:4px 8px; border-radius:999px; background:var(--gsc); color:#10131c; white-space:nowrap; }
     .g-stats .gs-spd { display:flex; align-items:baseline; gap:6px; margin-top:10px; }
@@ -9901,6 +9909,19 @@
       // 차고 카트 능력치 카드: 5각 레이더 차트(속력·코너링·부스터 충전/지속/가속)(카트 전환 시 모핑) + 항목별 수치·다른 카트 대비 표시
       const garageStats = (() => {
         const el = document.getElementById('gStats'), cmpBtn = document.getElementById('gCompareBtn');
+        // 스탯 창 접기(−) / 펼치기(+): 상태는 브라우저에 기억
+        let statsMin = false; try { statsMin = localStorage.getItem('kkudeokStatsMin') === '1'; } catch (_) {}
+        el.classList.toggle('min', statsMin);
+        const minBtn = () => '<button type="button" class="gs-min" aria-expanded="' + !statsMin + '" aria-label="' + (statsMin ? '스탯 창 펼치기' : '스탯 창 접기') + '" title="' + (statsMin ? '펼치기' : '접기') + '">' + (statsMin ? '+' : '−') + '</button>';
+        el.addEventListener('pointerdown', (e) => { if (e.target.closest('.gs-min')) e.stopPropagation(); });
+        el.addEventListener('click', (e) => {
+          const b = e.target.closest('.gs-min'); if (!b) return;
+          e.stopPropagation();
+          statsMin = !statsMin; el.classList.toggle('min', statsMin);
+          try { localStorage.setItem('kkudeokStatsMin', statsMin ? '1' : '0'); } catch (_) {}
+          b.textContent = statsMin ? '+' : '−'; b.setAttribute('aria-expanded', String(!statsMin));
+          b.setAttribute('aria-label', statsMin ? '스탯 창 펼치기' : '스탯 창 접기'); b.title = statsMin ? '펼치기' : '접기';
+        });
         const INFO = { kart: { name: '민트 로드스터', type: 'BALANCE', c: '#5ce1ff' }, bike: { name: '골든 스톰 블레이드', type: 'BOOSTER', c: '#ffc93c' }, paragon9: { name: '파라곤9', type: 'SPEED', c: '#ff5a6e' }, edge: { name: '팬텀 엣지', type: 'HANDLING', c: '#b388ff' }, dog9: { name: '덕9', type: 'INSTANT', c: '#ff9248' }, fenrir: { name: '블랙 펜리르', type: 'SPEED', c: '#e8283f' } };
         const AX = [
           { k: '속력', f: (s) => s.maxSpeed, lo: 49, hi: 55, txt: (s) => Math.round(s.maxSpeed * 3.8) + ' km/h' },
@@ -9937,7 +9958,7 @@
             (cmp ? '<span class="c"><i style="background:' + cinf.c + '"></i>' + cinf.name + '</span>' : '<span class="pick">비교할 카트를 왼쪽에서 고르세요</span>') + '</div>' : '';
           const spdCmp = cmp ? '<span class="gs-vs">vs <em style="color:' + cinf.c + '">' + Math.round(cmp.maxSpeed * 3.8) + '</em>' + arrow(st.maxSpeed, cmp.maxSpeed) + '</span>' : '';
           el.style.setProperty('--gsc', inf.c); el.classList.toggle('cmp', !!cmp);
-          el.innerHTML = '<div class="gs-top"><div class="gs-name">' + inf.name + '</div><span class="gs-type">' + inf.type + '</span></div>' +
+          el.innerHTML = '<div class="gs-top"><div class="gs-name">' + inf.name + '</div><span class="gs-tr"><span class="gs-type">' + inf.type + '</span>' + minBtn() + '</span></div>' +
             '<div class="gs-spd"><b>' + Math.round(st.maxSpeed * 3.8) + '</b><span>km/h 최고속력</span>' + spdCmp + '</div>' + legend +
             '<svg viewBox="0 0 260 205" aria-hidden="true">' + [0.25, 0.5, 0.75, 1].map((r) => '<polygon points="' + ring(r) + '" fill="' + (r === 1 ? 'rgba(255,255,255,.04)' : 'none') + '" stroke="rgba(255,255,255,' + (r === 1 ? 0.28 : 0.12) + ')" stroke-width="1"/>').join('') +
             AX.map((_, i) => { const [x, y] = pt(i, 1); return '<line x1="' + CX + '" y1="' + CY + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="rgba(255,255,255,.12)"/>'; }).join('') +
