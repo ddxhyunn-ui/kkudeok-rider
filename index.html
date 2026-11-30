@@ -6295,6 +6295,17 @@
         fenrir: { maxSpeed: 54.5, charge: 0.86, nitroTime: 2.7, boostAccel: 45.5, maxBoost: 2, turn: 1.06 }
       };
       const vehStat = () => VEH_STATS[currentVehicle] || VEH_STATS.kart;
+      // 미리보기 카메라 거리용 경계 상자: userData.noFit 이 붙은 하위 트리(숨은 이펙트)는 제외
+      function fitBox(root) {
+        const box = new THREE.Box3(), tmp = new THREE.Box3();
+        root.updateMatrixWorld(true);
+        (function walk(o) {
+          if (o.userData && o.userData.noFit) return;
+          if (o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(tmp); }
+          o.children.forEach(walk);
+        })(root);
+        return box;
+      }
       const pctTxt = (v) => { const p = Math.round(v * 1000) / 10; return (p % 1 ? p.toFixed(1) : String(p)) + '%'; }; // 187.5% 처럼 소수 한 자리까지
 
       // 카트 카드 우측 상단 (i) 버튼: 탈것 성능 보기
@@ -8613,6 +8624,8 @@
           } else { dog.rotation.x = 0; dog.position.z = 0; }
         };
 
+        // 미리보기 크기 계산에서 숨은 이펙트(오라·충격파·흙먼지·불꽃)는 제외 → 차고 카드에서 덕9가 작게 보이지 않도록
+        fx.userData.noFit = true; groundFx.userData.noFit = true; flames.forEach((f) => { f.userData.noFit = true; });
         root.visible = false; scene.add(root);
         return { root, bodyTiltGroup: body, driverGroup: head, setChar: () => {}, steeringWheel, wheels, flames, update, skidX: -1.05, skidZ: 0.34, noRider: true };
       }
@@ -9546,7 +9559,7 @@
               rig.wheels.forEach((w) => { w.steerPivot.rotation.y = 0; }); rig.flames.forEach((f) => { f.visible = false; });
               pScene.add(root);
               if (!card.fit) {
-                const bb = new THREE.Box3().setFromObject(root), size = new THREE.Vector3(), ctr = new THREE.Vector3();
+                const bb = fitBox(root), size = new THREE.Vector3(), ctr = new THREE.Vector3();
                 bb.getSize(size); bb.getCenter(ctr);
                 const dist = Math.max(Math.hypot(size.x, size.z) * 1.2 / 0.764, size.y * 1.5 / 0.573);
                 card.fit = { dist, cy: ctr.y };
@@ -9607,7 +9620,7 @@
           gScene.add(r.root); r.root.position.set(0, 0, 0); r.root.rotation.set(0, 0, 0); r.root.visible = true;
           r.flames.forEach((f) => { f.visible = false; });
           r.root.updateMatrixWorld(true);
-          const bb = new THREE.Box3().setFromObject(r.root), size = new THREE.Vector3(), ctr = new THREE.Vector3();
+          const bb = fitBox(r.root), size = new THREE.Vector3(), ctr = new THREE.Vector3();
           bb.getSize(size); bb.getCenter(ctr);
           r.gFit = { cx: ctr.x, cy: ctr.y, cz: ctr.z, dist: Math.max(Math.hypot(size.x, size.z) * 1.15, size.y * 1.7) / (2 * Math.tan(15 * Math.PI / 180)) * 0.62 };
           const hp = new THREE.Vector3(); r.driverGroup.getWorldPosition(hp);
