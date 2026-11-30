@@ -6215,8 +6215,8 @@
         paragon9: { maxSpeed: 54, charge: 0.89, nitroTime: 2.9, boostAccel: 45, maxBoost: 2, turn: 1.08 },
         // 팬텀 엣지: 코너링 최상(1.15) · 속력 2위 · 충전 +10%, 대신 부스터 지속이 짧음
         edge: { maxSpeed: 53, charge: 1.1, nitroTime: 2.4, boostAccel: 44, maxBoost: 2, turn: 1.15 },
-        // 덕9: 순간부스터 특화 — inst: 순간부스터 지속 배율(1.4배), instPow: 순간부스터 최고속도 배율 가산(+0.08)
-        dog9: { maxSpeed: 52, charge: 1.0, nitroTime: 2.5, boostAccel: 43, maxBoost: 2, turn: 1.06, inst: 1.4, instPow: 0.08 }
+        // 덕9: 순간부스터 특화 — inst: 순간부스터 지속 배율(1.4배), instSpeed: 순간부스터 최고속도 배율(165%, 커팅은 +10%p)
+        dog9: { maxSpeed: 52, charge: 1.0, nitroTime: 2.5, boostAccel: 43, maxBoost: 2, turn: 1.06, inst: 1.4, instSpeed: 1.65 }
       };
       const vehStat = () => VEH_STATS[currentVehicle] || VEH_STATS.kart;
 
@@ -6229,9 +6229,8 @@
           { label: '코너링', val: Math.round((st.turn || 1) * 100) + '%', pct: ((st.turn || 1) - 0.85) / 0.3 },
           { label: '부스터 충전 속도', val: Math.round(st.charge * 100) + '%', pct: st.charge / 1.4 },
           { label: '부스터 지속 시간', val: fmt(st.nitroTime) + '초', pct: st.nitroTime / 3.2 },
-          { label: '부스터 가속', val: fmt(st.boostAccel), pct: st.boostAccel / 50 },
-          { label: '순간부스터', val: Math.round((st.inst || 1) * 100) + '%', pct: (st.inst || 1) / 1.5 }
-        ];
+          { label: '부스터 가속', val: fmt(st.boostAccel), pct: st.boostAccel / 50 }
+        ].concat(st.instSpeed ? [{ label: '순간부스터 속도', val: Math.round(st.instSpeed * 100) + '%', pct: st.instSpeed / 1.8 }] : []);
         const closeAll = () => document.querySelectorAll('.veh-card.info-open').forEach((c) => c.classList.remove('info-open'));
         document.querySelectorAll('.veh-card').forEach((card) => {
           const id = card.dataset.veh, st = VEH_STATS[id];
@@ -6387,7 +6386,7 @@
             const isCutBoost = charge.cut;
             const vs = vehStat();
             kart.instantBoostTimer = (isCutBoost ? 1.1 : 0.82) * (vs.inst || 1);
-            kart.instantBoostPower = (isCutBoost ? 1.64 : 1.54) + (vs.instPow || 0);
+            kart.instantBoostPower = (vs.instSpeed || 1.54) + (isCutBoost ? 0.1 : 0);
             kart.instantArmed = false;
             audio.playInstantBoost(isCutBoost);
           }
@@ -8325,8 +8324,96 @@
         const steeringWheel = new THREE.Group(); body.add(steeringWheel);
         const wheels = [];
 
-        // ---- 달리기 애니메이션: 속도에 비례한 로터리 갤럽
+        // ---- 순간부스터 전용 연출 (덕9만): 슈퍼맨 대시 포즈 + 전기 오라 + 로켓 충격파 링 + 별 반짝이 + 스피드 스트릭
+        const fx = new THREE.Group(); dog.add(fx);
+        const addMat = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+        const auras = [[1.95, 1.08, 0.98, 0x3fc8ff], [1.72, 0.94, 0.84, 0xbff6ff]].map(([rx, ry, rz, c]) => {
+          const m = ell(rx, ry, rz, addMat(c), -0.12, 1.36, 0, fx); m.castShadow = false; m.visible = false; return m;
+        });
+        const ringGeo = new THREE.TorusGeometry(0.22, 0.035, 6, 28);
+        const rings = Array.from({ length: 10 }, (_, i) => {
+          const m = new THREE.Mesh(ringGeo, addMat(i % 2 ? 0x9ff3ff : 0xffffff)); m.rotation.y = Math.PI / 2; m.visible = false; fx.add(m);
+          return { m, age: 1, life: 0.38, x0: 0, z: 0 };
+        });
+        const starGeo = new THREE.OctahedronGeometry(0.1, 0);
+        const STAR_C = [0xfff27a, 0x9ff3ff, 0xffffff, 0xffb8f0];
+        const stars = Array.from({ length: 22 }, (_, i) => {
+          const m = new THREE.Mesh(starGeo, addMat(STAR_C[i % STAR_C.length])); m.visible = false; fx.add(m);
+          return { m, age: 1, life: 0.5, vx: 0, vy: 0, spin: 0 };
+        });
+        const streakGeo = new THREE.BoxGeometry(1.4, 0.035, 0.035);
+        const streaks = Array.from({ length: 10 }, () => {
+          const m = new THREE.Mesh(streakGeo, addMat(0xe8fbff)); m.visible = false; fx.add(m);
+          return { m, age: 1, life: 0.26 };
+        });
+        const LENS_E0 = new THREE.Color(0x0a3a50), LENS_E1 = new THREE.Color(0x8ffcff);
+        let dash = 0, ringAcc = 0, starAcc = 0, streakAcc = 0, ringSide = 1, wasDash = false;
+        const spawn = (pool) => pool.reduce((a, b) => (b.age / b.life > a.age / a.life ? b : a));
+        const fireRing = (scaleBoost) => {
+          const r = spawn(rings); r.age = 0; r.z = 0.3 * ringSide; ringSide = -ringSide; r.x0 = -1.12; r.big = scaleBoost || 1; return r;
+        };
+        const fxUpdate = (dt, on) => {
+          dash += ((on ? 1 : 0) - dash) * Math.min(1, dt * (on ? 10 : 5));
+          if (on && !wasDash) { for (let n = 0; n < 4; n++) fireRing(1.6).age = n * 0.05; } // 발동 순간 큰 충격파 4겹
+          wasDash = on;
+          const t = wagT;
+          auras.forEach((m, i) => {
+            const pul = 1 + Math.sin(t * (22 + i * 9)) * 0.05;
+            m.material.opacity = dash * (i ? 0.2 : 0.16) * (0.8 + 0.2 * Math.sin(t * 31 + i));
+            m.scale.set((i ? 1.72 : 1.95) * pul, (i ? 0.94 : 1.08) * pul, (i ? 0.84 : 0.98) * pul);
+            m.visible = m.material.opacity > 0.005;
+          });
+          lens.emissive.copy(LENS_E0).lerp(LENS_E1, dash * (0.75 + 0.25 * Math.sin(t * 25)));
+          if (on) {
+            ringAcc += dt; while (ringAcc > 0.075) { ringAcc -= 0.075; fireRing(1); }
+            starAcc += dt;
+            while (starAcc > 0.022) {
+              starAcc -= 0.022;
+              const st = spawn(stars); st.age = 0; st.life = 0.35 + Math.random() * 0.3;
+              const sd = Math.random() < 0.5 ? 1 : -1;
+              st.m.position.set(-1.6 + Math.random() * 2.8, 0.5 + Math.random() * 1.8, sd * (0.55 + Math.random() * 0.5));
+              st.vx = -(6 + Math.random() * 6); st.vy = (Math.random() - 0.3) * 1.6; st.spin = 8 + Math.random() * 10;
+            }
+            streakAcc += dt;
+            while (streakAcc > 0.03) {
+              streakAcc -= 0.03;
+              const sk = spawn(streaks); sk.age = 0; sk.life = 0.18 + Math.random() * 0.12;
+              const sd = Math.random() < 0.5 ? 1 : -1;
+              sk.m.position.set(1.4, 0.4 + Math.random() * 1.9, sd * (0.7 + Math.random() * 0.6));
+            }
+          } else { ringAcc = starAcc = streakAcc = 0; }
+          rings.forEach((r) => {
+            if (r.age >= r.life) { r.m.visible = false; return; }
+            r.age += dt; const q = Math.min(1, r.age / r.life);
+            r.m.visible = true;
+            r.m.position.set(r.x0 - q * 2.2 * r.big, 1.86, r.z * (1 + q * 0.6));
+            r.m.scale.setScalar((0.7 + q * 2.6) * r.big);
+            r.m.material.opacity = (1 - q) * 0.85 * Math.max(dash, 0.3);
+          });
+          stars.forEach((st) => {
+            if (st.age >= st.life) { st.m.visible = false; return; }
+            st.age += dt; const q = Math.min(1, st.age / st.life);
+            st.m.visible = true;
+            st.m.position.x += st.vx * dt; st.m.position.y += st.vy * dt;
+            st.m.rotation.x += st.spin * dt; st.m.rotation.y += st.spin * 0.7 * dt;
+            st.m.scale.set(1 - q * 0.7, (1 - q * 0.7) * 1.8, 1 - q * 0.7);
+            st.m.material.opacity = (q < 0.15 ? q / 0.15 : 1 - q) * 0.95;
+          });
+          streaks.forEach((sk) => {
+            if (sk.age >= sk.life) { sk.m.visible = false; return; }
+            sk.age += dt; const q = Math.min(1, sk.age / sk.life);
+            sk.m.visible = true;
+            sk.m.position.x -= 16 * dt;
+            sk.m.scale.set(0.6 + q * 1.4, 1, 1);
+            sk.m.material.opacity = Math.sin(q * Math.PI) * 0.7 * dash;
+          });
+          // 로켓 플라스마 불꽃을 더 길고 굵게
+          flames.forEach((f) => { const p = f.userData.plasma; if (p) p.scale.set(1 + dash * 0.7, 1 + dash * 0.3, 1 + dash * 0.3); });
+        };
+
+        // ---- 달리기 애니메이션: 속도에 비례한 로터리 갤럽 (순간부스터 중엔 하늘을 나는 대시 포즈로 블렌드)
         let gPh = 0, last = 0, run = 0, wagT = 0;
+        const mix = (a, b, t) => a + (b - a) * t;
         const update = (k) => {
           const now = performance.now(), dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
           const spd = (k && k.speed) || 0, as = Math.abs(spd);
@@ -8335,31 +8422,35 @@
           const freq = 1.5 + Math.min(as, 80) * 0.055;               // 초당 걸음 수
           gPh += dt * freq * Math.PI * 2 * (spd < 0 ? -1 : 1) * (run > 0.02 ? 1 : 0);
           wagT += dt;
+          // 순간부스터 단독 발동 중(부스터·부스터존 아님)일 때만 대시 연출
+          const instOn = !!(k && k.instantBoostTimer > 0 && !(k.nitroBoostTimer > 0) && !(k.padBoostTimer > 0));
+          fxUpdate(dt, instOn);
+          const d = dash, wig = Math.sin(wagT * 26);
           legs.forEach((l) => {
             const a = gPh + l.off * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
             if (l.front) {
-              l.pivot.rotation.z = run * (0.12 + 0.78 * s);
-              l.knee.rotation.z = -run * 1.25 * Math.max(0, c);
+              l.pivot.rotation.z = mix(run * (0.12 + 0.78 * s), 1.3 + wig * 0.05, d);
+              l.knee.rotation.z = mix(-run * 1.25 * Math.max(0, c), -0.1, d);
             } else {
-              l.pivot.rotation.z = run * (-0.12 + 0.72 * s);
-              l.knee.rotation.z = run * 1.05 * Math.max(0, c);
+              l.pivot.rotation.z = mix(run * (-0.12 + 0.72 * s), -1.15 - wig * 0.05, d);
+              l.knee.rotation.z = mix(run * 1.05 * Math.max(0, c), 0.25, d);
             }
           });
-          // 몸 출렁임 + 척추 피치 (정지 시 숨쉬기)
+          // 몸 출렁임 + 척추 피치 (정지 시 숨쉬기) → 대시 중엔 붕 떠서 앞으로 쭉 뻗음
           const breathe = Math.sin(wagT * 2.4);
-          dog.position.y = run * 0.13 * (0.5 + 0.5 * Math.sin(gPh + 1.3));
-          dog.rotation.z = run * 0.07 * Math.sin(gPh + Math.PI / 2);
+          dog.position.y = mix(run * 0.13 * (0.5 + 0.5 * Math.sin(gPh + 1.3)), 0.32 + Math.sin(wagT * 18) * 0.04, d);
+          dog.rotation.z = mix(run * 0.07 * Math.sin(gPh + Math.PI / 2), -0.06, d);
           chest.scale.set(0.5, 0.56 + (1 - run) * 0.012 * breathe, 0.47);
-          hb.position.y = run * 0.05 * Math.sin(gPh + 2.2);
-          hb.rotation.z = -run * 0.06 * Math.sin(gPh + 2.2);
-          // 꼬리: 정지 땐 신나게 흔들고, 달릴 땐 바람에 살짝 눌림
-          tailW.rotation.x = Math.sin(wagT * (14 - run * 6)) * (0.42 - run * 0.24);
-          tailW.rotation.z = -run * 0.25;
+          hb.position.y = mix(run * 0.05 * Math.sin(gPh + 2.2), 0.04, d);
+          hb.rotation.z = mix(-run * 0.06 * Math.sin(gPh + 2.2), 0.1, d);
+          // 꼬리: 정지 땐 신나게 흔들고, 달릴 땐 바람에 살짝 눌림, 대시 땐 뒤로 쭉
+          tailW.rotation.x = Math.sin(wagT * (14 - run * 6 + d * 16)) * mix(0.42 - run * 0.24, 0.12, d);
+          tailW.rotation.z = mix(-run * 0.25, -1.0, d);
           // 귀: 속도만큼 뒤로 젖힘 + 펄럭
-          ears.forEach((e) => { e.ear.rotation.z = -run * 0.55 + Math.sin(wagT * 18 + e.sd) * 0.06 * run; });
+          ears.forEach((e) => { e.ear.rotation.z = mix(-run * 0.55, -1.0, d) + Math.sin(wagT * (18 + d * 20) + e.sd) * (0.06 * run + 0.06 * d); });
           // 혀 · 스카프 펄럭임
-          tongue.rotation.z = Math.sin(wagT * 16) * 0.18 * run - 0.1;
-          scarves.forEach((g, i) => { g.rotation.z = 0.25 + run * 0.6 + Math.sin(wagT * (20 + i * 3) + i) * (0.08 + 0.12 * run); g.rotation.y = 0.15 * (i ? -1 : 1); });
+          tongue.rotation.z = Math.sin(wagT * (16 + d * 14)) * (0.18 * run + 0.15 * d) - 0.1 - d * 0.3;
+          scarves.forEach((g, i) => { g.rotation.z = 0.25 + run * 0.6 + d * 0.5 + Math.sin(wagT * (20 + i * 3 + d * 18) + i) * (0.08 + 0.12 * run + 0.1 * d); g.rotation.y = 0.15 * (i ? -1 : 1); });
         };
 
         root.visible = false; scene.add(root);
@@ -9168,8 +9259,8 @@
           { k: '부스터 가속', f: (s) => s.boostAccel, lo: 40, hi: 46, txt: (s) => s.boostAccel.toFixed(1) }
         ];
         const SLOT = { k: '부스터 칸수', f: (s) => s.maxBoost };
-        // 순간부스터 지속 배율 (덕9 강화)
-        const INST = { k: '순간부스터', f: (s) => s.inst || 1, txt: (s) => Math.round((s.inst || 1) * 100) + '%' };
+        // 순간부스터 속도 (순간부스터 특화 카트인 덕9의 능력치 카드에만 표시)
+        const INST = { k: '순간부스터 속도', f: (s) => s.instSpeed || 1.54, txt: (s) => Math.round((s.instSpeed || 1.54) * 100) + '%' };
         const norm = (a, s) => Math.max(0.12, Math.min(1, 0.18 + 0.82 * (a.f(s) - a.lo) / (a.hi - a.lo)));
         const ST = (id) => VEH_STATS[id] || VEH_STATS.kart, INF = (id) => INFO[id] || INFO.kart;
         const CX = 130, CY = 104, R = 70, ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / AX.length, pt = (i, r) => [CX + Math.cos(ang(i)) * R * r, CY + Math.sin(ang(i)) * R * r];
@@ -9186,7 +9277,7 @@
             const v = cmp ? a.txt(st) + '<span class="to">→</span><span class="cv">' + a.txt(cmp) + '</span>' + arrow(a.f(st), a.f(cmp)) : a.txt(st);
             return '<div class="gs-row"><span class="k">' + a.k + '</span><span class="v">' + v + '</span></div>';
           }).join('') +
-            '<div class="gs-row wide"><span class="k">' + INST.k + '</span><span class="v">' + INST.txt(st) + (cmp ? '<span class="to">→</span><span class="cv">' + INST.txt(cmp) + '</span>' + arrow(INST.f(st), INST.f(cmp)) : '') + '</span></div>' +
+            (st.instSpeed ? '<div class="gs-row wide"><span class="k">' + INST.k + '</span><span class="v">' + INST.txt(st) + (cmp ? '<span class="to">→</span><span class="cv">' + INST.txt(cmp) + '</span>' + arrow(INST.f(st), INST.f(cmp)) : '') + '</span></div>' : '') +
             '<div class="gs-row wide"><span class="k">' + SLOT.k + '</span><span class="gs-slot">' + pips(SLOT.f(st), inf.c) +
             (cmp ? '<span class="to">→</span>' + pips(SLOT.f(cmp), cinf.c) + arrow(SLOT.f(st), SLOT.f(cmp)) : '') + '</span></div>';
           const legend = cmpMode ? '<div class="gs-legend">' + '<span><i style="background:' + inf.c + '"></i>' + inf.name + ' (기준)</span>' +
