@@ -1876,7 +1876,7 @@
 
       const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.8, 2600);
 
-      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      const renderer = new THREE.WebGLRenderer({ antialias: gameSettings.gfx !== 0, powerPreference: 'high-performance' }); // 저사양: 안티에일리어싱 끔 (다시 시작 시 적용)
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.shadowMap.enabled = true;
@@ -6093,7 +6093,7 @@
         applyGfx();
         const low = !!gameSettings.low;
         const shadowChanged = renderer.shadowMap.enabled === low;
-        renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(low ? 0.85 : Math.min(window.devicePixelRatio || 1, 2)); // 저사양: 렌더 해상도 0.85배
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.shadowMap.enabled = !low;
         dirLight.castShadow = !low;
@@ -6101,6 +6101,74 @@
           if (o.userData && o.userData.lowHide) o.visible = !low;
           if (shadowChanged && o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; });
         });
+        try { lowReduce(low); } catch (err) { console.warn('low-spec reduce failed', err); }
+      }
+      // 저사양: 현재 맵에서 트랙과 먼 것부터 줄이기 (맵마다 처음 한 번 계산해 캐시, 저사양을 끄면 원래대로 복원)
+      //   - 나무·풀숲 같은 식생 인스턴스(40개 이상): 트랙 35 안쪽은 그대로, 35~90은 1/2, 그 밖은 1/4만 남김
+      //   - 트랙에서 먼 작은 소품(반지름 2.5 미만은 40 밖, 6 미만은 110 밖)은 숨김 → 드로우콜 감소
+      function lowReduce(low) {
+        const m = MAPS[currentMapId];
+        if (!m || !m.root) return;
+        const root = m.root;
+        if (low && !root.userData.lowPrep) root.userData.lowPrep = lowPrepare(root);
+        const prep = root.userData.lowPrep;
+        if (!prep || prep.low === low) return;
+        prep.low = low;
+        prep.inst.forEach((r) => {
+          const im = r.mesh, mat = im.instanceMatrix.array, col = im.instanceColor ? im.instanceColor.array : null;
+          if (low) {
+            r.keep.forEach((src, j) => {
+              for (let q = 0; q < 16; q++) mat[j * 16 + q] = r.mat[src * 16 + q];
+              if (col && r.col) for (let q = 0; q < 3; q++) col[j * 3 + q] = r.col[src * 3 + q];
+            });
+            im.count = r.keep.length;
+          } else {
+            mat.set(r.mat); if (col && r.col) col.set(r.col);
+            im.count = r.count;
+          }
+          im.instanceMatrix.needsUpdate = true; if (col) im.instanceColor.needsUpdate = true;
+        });
+        prep.cull.forEach((o) => { o.visible = !low; });
+      }
+      function lowPrepare(root) {
+        root.updateMatrixWorld(true);
+        const xs = [], zs = [];
+        for (let i = 0; i < sampledTrack.length; i += 2) { xs.push(sampledTrack[i].x); zs.push(sampledTrack[i].z); }
+        const dist = (x, z) => {
+          let best = Infinity;
+          for (let i = 0; i < xs.length; i++) { const dx = xs[i] - x, dz = zs[i] - z, d = dx * dx + dz * dz; if (d < best) best = d; }
+          return Math.sqrt(best);
+        };
+        const inst = [], cull = [];
+        const M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Sphere();
+        root.traverse((o) => {
+          if (o.isInstancedMesh) {
+            // 나무·풀숲·야자수 같은 식생(정점 색 램버트 재질)만 솎아냄: 창문 불빛·교각·관중 등 패턴 오브젝트는 그대로
+            if (o.count < 40 || !o.visible || (o.userData && o.userData.lowHide) || !o.material || Array.isArray(o.material) || !o.material.vertexColors) return;
+            const g = o.geometry;
+            if (Object.keys(g.attributes).some((k) => g.attributes[k].isInstancedBufferAttribute)) return; // 인스턴스별 속성이 있는 메시는 건드리지 않음
+            const keep = [];
+            for (let i = 0; i < o.count; i++) {
+              o.getMatrixAt(i, M); P.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld);
+              const d = dist(P.x, P.z), h = Math.imul(i + 1, 2654435761) >>> 0;
+              if (d < 35 || (d < 90 && (h & 1) === 0) || (h & 3) === 0) keep.push(i);
+            }
+            if (keep.length > o.count * 0.9) return;
+            inst.push({ mesh: o, count: o.count, keep, mat: o.instanceMatrix.array.slice(), col: o.instanceColor ? o.instanceColor.array.slice() : null });
+            return;
+          }
+          if (!o.isMesh || !o.visible || (o.userData && o.userData.lowHide)) return;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          if (mats.some((mt) => !mt || mt.transparent)) return; // 투명·발광 연출은 맵 코드가 직접 켜고 끄므로 제외
+          const g = o.geometry;
+          if (!g.boundingSphere) g.computeBoundingSphere();
+          if (!g.boundingSphere) return;
+          S.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+          if (S.radius >= 6) return;
+          const d = dist(S.center.x, S.center.z) - S.radius;
+          if ((S.radius < 2.5 && d > 40) || d > 110) cull.push(o);
+        });
+        return { inst, cull, low: false };
       }
       function dShadowSet(d) {
         const c = dirLight.shadow.camera;
@@ -9096,7 +9164,7 @@
         });
         let last = 0, failed = false;
         return function render(nowMs) {
-          if (failed || nowMs - last < 40) return;
+          if (failed || nowMs - last < (gameSettings.low ? 250 : 40)) return; // 저사양: 카드 미리보기 갱신 간격 늘림
           last = nowMs;
           try {
             const prevTarget = renderer.getRenderTarget();
@@ -9498,7 +9566,8 @@
 
         // kind: 'puff'(크고 옅은 연기) | 'core'(타이어 고무 탄 짙은 연기) | 'grit'(잔 먼지 알갱이)
         function spawnSmoke(pos, kind, tintHex, outX, outZ, backX, backZ, power) {
-          if (particles.length > MAX_PARTICLES) return;
+          if (particles.length > (gameSettings.low ? 70 : MAX_PARTICLES)) return;
+          if (gameSettings.low && Math.random() < 0.5) return; // 저사양: 연기 절반만 생성
           const isCore = kind === 'core', isGrit = kind === 'grit';
           smokeTint.setHex(tintHex);
           if (isCore) smokeTint.setHex(0x59606e);
@@ -10908,7 +10977,7 @@
       bind('sfx', 'setSfx', 'setSfxVal', (v) => K.audio.setSfxVolume(v), () => { try { K.audio.playBoosterReady(); } catch (_) {} });
       bind('ui', 'setUi', 'setUiVal', (v) => document.documentElement.style.setProperty('--ui-scale', String(v)));
       const gfxSeg = document.getElementById('setGfx'), gfxDesc = document.getElementById('setGfxDesc');
-      const GFX_DESC = ['그림자·구름·바닥 자갈을 없애고 해상도를 낮춰 버벅임을 줄여요', '기본 그래픽이에요', '흔들리는 나뭇잎·떨어지는 잎·풀·도로 광택·선명한 그림자 (고사양 기기 권장)'];
+      const GFX_DESC = ['그림자·구름·바닥 자갈을 없애고 먼 나무·소품과 연기를 줄이고 해상도를 낮춰 낮은 사양에서도 부드럽게 달려요 (계단 현상 보정 끄기는 다시 시작하면 적용돼요)', '기본 그래픽이에요', '흔들리는 나뭇잎·떨어지는 잎·풀·도로 광택·선명한 그림자 (고사양 기기 권장)'];
       const paintGfx = () => { const g = K.gameSettings.gfx === 0 || K.gameSettings.gfx === 2 ? K.gameSettings.gfx : 1; [...gfxSeg.children].forEach((b) => { const on = +b.dataset.g === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); gfxDesc.textContent = GFX_DESC[g]; };
       paintGfx();
       gfxSeg.addEventListener('click', (e) => { const b = e.target.closest('button[data-g]'); if (!b) return; K.gameSettings.gfx = +b.dataset.g; K.gameSettings.low = K.gameSettings.gfx === 0 ? 1 : 0; paintGfx(); K.saveSettings(); try { K.applyLowSpec(); } catch (_) {} });
