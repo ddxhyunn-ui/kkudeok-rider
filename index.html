@@ -617,6 +617,22 @@
     .mp-mapbtn .mb-l { font-size:11px; color:var(--muted); letter-spacing:.08em; }
     .mp-mapbtn .mb-n { font-weight:700; font-size:14px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px; }
     .mp-mapbtn .mb-c { margin-left:auto; font-size:12px; color:var(--amber); font-weight:700; white-space:nowrap; }
+    .mp-mapview { cursor:default; }
+    /* 멀티플레이 출발 전 로딩 화면: 모두 준비되면 동시에 출발 */
+    #mpLoading { display:none; position:fixed; inset:0; z-index:60; align-items:center; justify-content:center; padding:16px; background:radial-gradient(ellipse at 50% 30%, rgba(30,44,80,.96), rgba(6,9,18,.98)); }
+    #mpLoading.open { display:flex; }
+    #mpLoading .ld-card { width:min(440px, 100%); padding:20px; border-radius:22px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.16); color:#fff; text-align:center; }
+    #mpLoading .ld-map { width:100%; aspect-ratio:16 / 9; object-fit:cover; border-radius:14px; background:rgba(255,255,255,.06); }
+    #mpLoading .ld-cap { margin-top:12px; font-size:11px; letter-spacing:.16em; color:var(--muted); }
+    #mpLoading .ld-name { font-size:20px; font-weight:800; margin-top:2px; }
+    #mpLoading .ld-msg { margin:12px 0 10px; font-size:13px; color:var(--amber); font-weight:700; display:flex; align-items:center; justify-content:center; gap:8px; }
+    #mpLoading .ld-spin { width:14px; height:14px; border-radius:50%; border:2.5px solid rgba(255,182,46,.3); border-top-color:var(--amber); animation:ldSpin .8s linear infinite; }
+    #mpLoading .ld-list { display:flex; flex-direction:column; gap:6px; text-align:left; }
+    #mpLoading .ld-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; border-radius:12px; background:rgba(255,255,255,.05); font-size:14px; }
+    #mpLoading .ld-row .nm { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #mpLoading .ld-row .st { font-size:12px; color:var(--muted); white-space:nowrap; }
+    #mpLoading .ld-row.ok .st { color:#5ee6a0; font-weight:800; }
+    @keyframes ldSpin { to { transform:rotate(360deg); } }
     .mp-btn { padding:11px 16px; border-radius:12px; font-weight:700; font-size:14px; cursor:pointer; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); color:#fff; }
     .mp-btn.pri { background:linear-gradient(135deg,#ffd56b,#ff8a2e); color:#2a1500; border:none; }
     .mp-btn:disabled { opacity:.45; cursor:default; }
@@ -834,12 +850,13 @@
         <div class="flex items-end justify-between gap-3 px-5 sm:px-10 pb-5">
           <div class="flex items-center gap-2 flex-wrap"><button id="mpLeave" type="button" class="glass rounded-2xl px-6 py-3.5 text-base cursor-pointer" style="font-weight:700">← 파티 나가기</button><button id="roomVehBtn" type="button" class="glass rounded-2xl px-6 py-3.5 text-base cursor-pointer" style="font-weight:700">🏎️ 카트 변경</button></div>
           <div id="mpHostBox" class="flex items-center gap-2"><select id="mpMap" class="mp-in" style="display:none" aria-hidden="true"></select><button id="mpMapBtn" type="button" class="mp-mapbtn" aria-label="맵 선택"><img alt="" /><span><span class="mb-l">MAP</span><br><span class="mb-n"></span></span><span class="mb-c">변경 ▸</span></button><button id="mpStart" type="button" class="primary-btn rounded-2xl px-8 py-3.5 text-base font-display tracking-wider cursor-pointer">모두 출발!</button></div>
-          <div id="mpWait" class="text-sm" style="display:none;color:var(--muted)">방장이 출발하길 기다리는 중…</div>
+          <div id="mpWait" class="flex items-center gap-3 flex-wrap justify-end" style="display:none"><div id="mpMapView" class="mp-mapbtn mp-mapview" aria-label="방장이 선택한 맵"><img alt="" /><span><span class="mb-l">MAP · 방장 선택</span><br><span class="mb-n"></span></span></div><span class="text-sm" style="color:var(--muted)">방장이 출발하길 기다리는 중…</span></div>
         </div>
         <div id="roomMsg" class="text-xs px-5 sm:px-10 pb-3" style="min-height:16px;color:var(--muted)"></div>
       </div>
     </div>
 
+    <div id="mpLoading" role="dialog" aria-modal="true" aria-label="경기 준비 중"><div class="ld-card"><img class="ld-map" alt="" /><div class="ld-cap">NEXT TRACK</div><div class="ld-name"></div><div class="ld-msg"><i class="ld-spin"></i><span class="ld-txt">맵을 불러오는 중…</span></div><div class="ld-list"></div></div></div>
     <div id="mpCountdown"><div class="cap"></div><div class="sec">10</div></div>
     <div id="mpToasts" aria-live="polite"></div>
     <div id="mpWaitPill">🏁 완주! 다른 라이더를 기다리는 중…</div>
@@ -9002,7 +9019,14 @@
           if (card) { im.src = card.src; im.style.display = ''; } else im.style.display = 'none';
           mapBtn.querySelector('.mb-n').textContent = (MAPS[id] && MAPS[id].name) || id; };
         mapSel.value = currentMapId; paintMapBtn();
-        mapBtn.addEventListener('click', (e) => { e.stopPropagation(); openMapPicker(mapSel.value, (id) => { mapSel.value = id; paintMapBtn(); }); });
+        mapBtn.addEventListener('click', (e) => { e.stopPropagation(); openMapPicker(mapSel.value, (id) => { mapSel.value = id; paintMapBtn(); tx({ t: 'map', map: id }); }); });
+        // 방장이 아닌 라이더: 방장이 고른 맵을 썸네일 + 이름으로 표시 (방 정보의 map)
+        const mapView = $('mpMapView');
+        const mapThumb = (id) => { const card = document.querySelector('.map-card[data-map="' + id + '"] img'); return card ? card.src : ''; };
+        const paintMapView = (id) => { const im = mapView.querySelector('img'), src = mapThumb(id);
+          if (src) { im.src = src; im.style.display = ''; } else im.style.display = 'none';
+          mapView.querySelector('.mb-n').textContent = (MAPS[id] && MAPS[id].name) || '아직 고르지 않았어요'; };
+        let roomMap = '';
 
         // ---- 파티 화면 3D 모델 스테이지 (메인 렌더러의 viewport로 슬롯마다 그림) ----
         let slotEls = [];
@@ -9075,7 +9099,7 @@
         }
         function showRoom() { closeLobby(); room.classList.add('open'); setScreen(); showView(); }
         function exitRoom() {
-          closeMapPicker(false);
+          closeMapPicker(false); hideLoading();
           try { tx({ t: 'leave' }); } catch (_) {}
           try { if (ws) { ws.onclose = null; ws.close(); } } catch (_) {}
           ws = null; inRoom = false; code = ''; players = []; results = []; myId = 0; hostId = 0;
@@ -9109,6 +9133,11 @@
             }
             party = { title: m.title || '신나게 달려볼까!', public: m.public !== false, max: m.max || 6 }; setMsg('');
             remotes.forEach((r, id) => { if (!players.some((p) => p.id === id)) { scene.remove(r.rig.root); remotes.delete(id); } });
+            // 방장이 고른 맵 공유: 서버 값을 따르고, 방장인데 서버에 아직 없으면 내 선택을 알림
+            roomMap = MAPS[m.map] ? m.map : '';
+            if (myId === hostId) { if (!roomMap) tx({ t: 'map', map: mapSel.value }); else if (mapSel.value !== roomMap) { mapSel.value = roomMap; paintMapBtn(); } }
+            paintMapView(roomMap);
+            if (loading) paintLoading();
             if (race.phase === 'menu' && !room.classList.contains('open')) showRoom(); else showView();
           }
           else if (m.t === 'state') onState(m);
@@ -9121,11 +9150,63 @@
             const inRace = race.phase !== 'menu' || ending;
             if (m.id !== myId && inRace) { const info = players.find((p) => p.id === m.id); notifyDc((m.name || (info && info.name) || '라이더')); }
           }
-          else if (m.t === 'start') startRace(m.map);
+          else if (m.t === 'load') loadRace(m.map);
+          else if (m.t === 'ready') { if (loading) { loading.ready = new Set(m.ids || []); paintLoading(); } }
+          else if (m.t === 'go') goRace();
+          else if (m.t === 'start') startRace(m.map); // (구버전 서버 호환)
           else if (m.t === 'results') results = m.list;
           else if (m.t === 'countdown') { deadline = performance.now() + m.ms; cdEl.querySelector('.cap').textContent = (m.id === myId ? '🥇 1등으로 완주!' : '🏁 ' + m.name + ' 님 완주!') + ' 남은 시간'; cdEl.style.display = 'block'; }
           else if (m.t === 'end') beginEnding(m.list);
           else if (m.t === 'error') { setMsg(m.msg, true); if (!inRoom) { try { if (ws) { ws.onclose = null; ws.close(); } } catch (_) {} ws = null; } }
+        }
+        // ---- 출발 전 로딩: 맵을 만들고 셰이더를 미리 컴파일한 뒤 서버에 준비 완료 보고 → 서버 'go'에 모두 동시에 카운트다운
+        const ldEl = $('mpLoading');
+        let loading = null;
+        function paintLoading() {
+          if (!loading) return;
+          const id = loading.map, im = ldEl.querySelector('.ld-map'), src = mapThumb(id);
+          if (src) { im.src = src; im.style.display = ''; } else im.style.display = 'none';
+          ldEl.querySelector('.ld-name').textContent = (MAPS[id] && MAPS[id].name) || '';
+          const n = players.filter((p) => loading.ready.has(p.id)).length;
+          ldEl.querySelector('.ld-txt').textContent = loading.mine ? '다른 라이더를 기다리는 중… (' + n + ' / ' + players.length + ')' : '맵을 불러오는 중…';
+          const list = ldEl.querySelector('.ld-list'); list.textContent = '';
+          players.forEach((p) => {
+            const ok = loading.ready.has(p.id), row = document.createElement('div');
+            row.className = 'ld-row' + (ok ? ' ok' : '');
+            const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name + (p.id === myId ? ' (나)' : '');
+            nm.style.color = markOf(p.id);
+            const st = document.createElement('span'); st.className = 'st'; st.textContent = ok ? '준비 완료 ✓' : '불러오는 중…';
+            row.appendChild(nm); row.appendChild(st); list.appendChild(row);
+          });
+        }
+        function hideLoading() { loading = null; ldEl.classList.remove('open'); }
+        function loadRace(mapId) {
+          goneIds.clear();
+          closeMapPicker(false);
+          room.classList.remove('open'); setScreen(); results = [];
+          assignMarks(mapId);
+          if (vehOpen) showVehSelect(false);
+          deadline = 0; ending = false; cdEl.style.display = 'none'; pillEl.style.display = 'none'; bannerEl.style.display = 'none';
+          loading = { map: mapId, ready: new Set(), mine: false };
+          ldEl.classList.add('open'); paintLoading();
+          const build = () => {
+            // 로딩 화면이 먼저 그려지도록 한 틱 뒤에 무거운 맵 생성
+            setTimeout(() => {
+              if (!loading) return;
+              try {
+                if (mapId && MAPS[mapId] && mapId !== currentMapId) applyMap(mapId);
+                renderer.compile(scene, camera);
+              } catch (err) { console.warn('race preload', err); }
+              if (!loading) return;
+              loading.mine = true; loading.ready.add(myId); paintLoading();
+              tx({ t: 'ready' });
+            }, 80);
+          };
+          if (race.phase !== 'menu') { resetToMenuQuiet(); setTimeout(build, 120); } else build();
+        }
+        function goRace() {
+          hideLoading();
+          if (race.phase === 'menu') { resetRemoteTargets(); beginCountdown(); }
         }
         function startRace(mapId) {
           goneIds.clear();
@@ -9497,7 +9578,7 @@
         $('pcOk').addEventListener('click', () => {
           const title = $('pcName').value.trim().slice(0, 20) || '신나게 달려볼까!';
           pcDlg.classList.remove('open');
-          connect({ t: 'create', name: myName(), v: rigKey(), title, public: pcVis === 'public', max: pcMax });
+          connect({ t: 'create', name: myName(), v: rigKey(), title, public: pcVis === 'public', max: pcMax, map: mapSel.value });
         });
 
         // ---- 파티 화면 ----
@@ -9507,6 +9588,7 @@
         $('mpCopy').addEventListener('click', () => { try { navigator.clipboard.writeText(code); setMsg('코드를 복사했어요.'); } catch (_) {} });
         window.addEventListener('keydown', (e) => { // 파티 화면/연출 중 게임 키 입력 차단
           if (podium.active || (ending && race.phase !== 'menu')) { e.stopImmediatePropagation(); return; }
+          if (loading) { e.preventDefault(); e.stopImmediatePropagation(); return; } // 출발 전 로딩 중엔 게임 키 차단
           if (pcDlg.classList.contains('open')) { if (e.code === 'Escape') pcDlg.classList.remove('open'); e.stopImmediatePropagation(); return; }
           if (room.classList.contains('open')) {
             if (document.activeElement === chatIn) { if (e.code === 'Escape') chatIn.blur(); e.stopImmediatePropagation(); return; }

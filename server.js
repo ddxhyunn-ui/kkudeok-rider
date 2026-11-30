@@ -28,6 +28,7 @@ let nextId = 1;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const RACE_TIMEOUT = 15 * 60 * 1000;
 const COUNTDOWN_MS = +process.env.CD_MS || 10000; // 1등 완주 후 나머지 라이더 제한 시간
+const LOAD_TIMEOUT_MS = +process.env.LOAD_MS || 30000; // 출발 전 로딩: 모두 준비되지 않아도 이 시간이 지나면 출발
 
 const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const clean = (t, n, d) => { const v = String(t == null ? '' : t).replace(/[<>&"'\u0000-\u001f]/g, '').trim().slice(0, n); return v || d; };
@@ -36,7 +37,7 @@ const makeCode = () => { for (let k = 0; k < 200; k++) { let c = ''; for (let i 
 const isRacing = (r) => r.racing && Date.now() - r.startedAt < RACE_TIMEOUT;
 
 function roomMsg(r) {
-  return { t: 'room', code: r.code, hostId: r.hostId, title: r.title, public: r.public, max: r.max,
+  return { t: 'room', code: r.code, hostId: r.hostId, title: r.title, public: r.public, max: r.max, map: r.map || '',
     players: [...r.players.values()].map((p) => ({ id: p.id, name: p.name, v: p.v, host: p.id === r.hostId })) };
 }
 // 완주했거나 경기 도중 나간(quit) 라이더만 남았는지
@@ -53,6 +54,17 @@ function listRooms() {
   return out;
 }
 
+// 출발 전 로딩 → 모두 준비(또는 시간 초과)되면 동시에 출발 신호
+function goRace(r) {
+  if (!r.loading) return;
+  clearTimeout(r.loading.timer); r.loading = null;
+  r.startedAt = Date.now();
+  broadcast(r, { t: 'go' });
+}
+function checkAllReady(r) {
+  if (r.loading && [...r.players.keys()].every((id) => r.loading.ready.has(id))) goRace(r);
+}
+
 function endRace(r) {
   if (!r.racing) return;
   clearTimeout(r.endTimer); r.endTimer = null; r.racing = false;
@@ -67,10 +79,11 @@ function leave(ws) {
   ws.room = null;
   const who = r.players.get(ws.pid);
   r.players.delete(ws.pid);
-  if (r.players.size === 0) { clearTimeout(r.endTimer); rooms.delete(r.code); return; }
+  if (r.players.size === 0) { clearTimeout(r.endTimer); if (r.loading) clearTimeout(r.loading.timer); rooms.delete(r.code); return; }
   if (r.hostId === ws.pid) r.hostId = r.players.keys().next().value;
   broadcast(r, { t: 'left', id: ws.pid, name: who ? who.name : '' });
   broadcast(r, roomMsg(r));
+  if (r.loading) { r.loading.ready.delete(ws.pid); checkAllReady(r); }
   if (r.racing && allDone(r)) endRace(r);
 }
 
@@ -96,7 +109,7 @@ wss.on('connection', (ws) => {
       if (r) leave(ws);
       const code = makeCode(); if (!code) return send(ws, { t: 'error', msg: '방을 만들 수 없어요. 잠시 후 다시 시도해 주세요.' });
       const room = { code, title: clean(m.title, 20, '신나게 달려볼까!'), public: m.public !== false, max: Math.min(6, Math.max(2, parseInt(m.max, 10) || 4)),
-        hostId: ws.pid, players: new Map(), racing: false, startedAt: 0, results: [] };
+        hostId: ws.pid, players: new Map(), racing: false, startedAt: 0, results: [], map: clean(m.map, 40, ''), loading: null };
       rooms.set(code, room); addPlayer(ws, room, m); return;
     }
 
@@ -125,6 +138,15 @@ wss.on('connection', (ws) => {
       return broadcast(r, { t: 'chat', id: ws.pid, name: me.name, text });
     }
     if (m.t === 'veh') { me.v = clean(m.v, 20, 'kart'); return broadcast(r, roomMsg(r)); }
+    // 방장이 고른 맵: 방 정보에 저장해 모든 라이더에게 표시
+    if (m.t === 'map') { if (ws.pid !== r.hostId || r.racing) return; r.map = clean(m.map, 40, ''); return broadcast(r, roomMsg(r)); }
+    // 로딩 완료 보고 → 모두 준비되면 출발
+    if (m.t === 'ready') {
+      if (!r.loading || r.loading.ready.has(ws.pid)) return;
+      r.loading.ready.add(ws.pid);
+      broadcast(r, { t: 'ready', ids: [...r.loading.ready] });
+      return checkAllReady(r);
+    }
     if (m.t === 'state') {
       me.prog = num(m.p);
       return broadcast(r, { t: 'state', id: ws.pid, v: me.v, x: num(m.x), y: num(m.y), z: num(m.z), h: num(m.h), s: num(m.s), b: m.b ? 1 : 0, p: num(m.p) }, ws.pid);
@@ -133,7 +155,11 @@ wss.on('connection', (ws) => {
       if (ws.pid !== r.hostId) return;
       clearTimeout(r.endTimer); r.endTimer = null;
       r.racing = true; r.startedAt = Date.now(); r.results = []; r.players.forEach((p) => { p.done = false; p.quit = false; p.prog = 0; });
-      return broadcast(r, { t: 'start', map: clean(m.map, 40, '') });
+      if (m.map) r.map = clean(m.map, 40, '');
+      // 바로 출발하지 않고 모두 맵을 불러올 때까지 기다림 (로딩이 느린 라이더와 출발 타이밍이 어긋나지 않도록)
+      if (r.loading) clearTimeout(r.loading.timer);
+      r.loading = { ready: new Set(), timer: setTimeout(() => goRace(r), LOAD_TIMEOUT_MS) };
+      return broadcast(r, { t: 'load', map: r.map });
     }
     if (m.t === 'finish') {
       if (!r.racing || me.done || me.quit) return;
@@ -154,7 +180,7 @@ wss.on('connection', (ws) => {
       if (allDone(r)) endRace(r);
       return;
     }
-    if (m.t === 'abort') { if (ws.pid === r.hostId) { clearTimeout(r.endTimer); r.endTimer = null; r.racing = false; r.results = []; r.players.forEach((p) => { p.done = false; }); } }
+    if (m.t === 'abort') { if (ws.pid === r.hostId) { clearTimeout(r.endTimer); r.endTimer = null; if (r.loading) { clearTimeout(r.loading.timer); r.loading = null; } r.racing = false; r.results = []; r.players.forEach((p) => { p.done = false; }); } }
   });
 
   ws.on('close', () => leave(ws));
