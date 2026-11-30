@@ -6418,18 +6418,18 @@
 
       // 탈것별 성능: 최고속도(속력) 민트 < 블레이드 < 파라곤9 / 부스터 성능 (바이크: 충전 +33%, 부스터 지속 2.1초, 부스터 가속 46, 보유 3칸)
       const VEH_STATS = {
-        // turn: 코너링(방향전환률 배율) — 팬텀 엣지(1.15) > 골든 스톰 블레이드(1.12) > 파라곤9(1.08) > 민트 로드스터(1.0)
+        // turn: 코너링(방향전환률 배율) — 팬텀 엣지(1.15) > 골든 스톰 블레이드(1.12) > 블랙 펜리르(1.08) > 파라곤9(1.06) > 민트 로드스터(1.0)
         kart: { maxSpeed: 51, charge: 1, nitroTime: 2.6, boostAccel: 42, maxBoost: 2, turn: 1.0 },
         bike: { maxSpeed: 52.5, charge: 1.33, nitroTime: 2.1, boostAccel: 43.7, maxBoost: 3, turn: 1.12 },
         // 파라곤9: 게이지 충전 -11%, 부스터 지속·가속은 카트보다 소폭 상향
-        paragon9: { maxSpeed: 54, charge: 0.89, nitroTime: 2.9, boostAccel: 45, maxBoost: 2, turn: 1.08 },
+        paragon9: { maxSpeed: 54, charge: 0.89, nitroTime: 2.9, boostAccel: 45, maxBoost: 2, turn: 1.06 },
         // 팬텀 엣지: 코너링 최상(1.15) · 속력 2위 · 충전 +10%, 대신 부스터 지속이 짧음
         edge: { maxSpeed: 53, charge: 1.1, nitroTime: 2.4, boostAccel: 44, maxBoost: 2, turn: 1.15 },
         // 덕9: 순간부스터 특화 — inst: 순간부스터 지속 배율(1.4배), instSpeed: 순간부스터 최고속도 배율(190.9%), noCutBonus: 뉴커팅 후 순간부스터 강화(지속·속도) 없음
         //       출발부스터 강화 — startTime: 지속(기본 1.7초), startPow: 최고속도 배율(기본 152%), startKick: 출발 순간 속도(기본 최고속도의 35%)
         dog9: { maxSpeed: 199 / 3.8, charge: 0.99, nitroTime: 1.99, boostAccel: 39.9, maxBoost: 2, turn: 0.99, inst: 1.4, instSpeed: 1.909, noCutBonus: true, startTime: 1.9, startPow: 1.9, startKick: 0.6 },
         // 블랙 펜리르: 스피드 타입 — 최고속력 1위(207km/h), 코너링·충전은 파라곤9보다 조금 낮음
-        fenrir: { maxSpeed: 54.5, charge: 0.86, nitroTime: 2.7, boostAccel: 45.5, maxBoost: 2, turn: 1.06 }
+        fenrir: { maxSpeed: 54.5, charge: 0.86, nitroTime: 2.7, boostAccel: 45.5, maxBoost: 2, turn: 1.08 }
       };
       const vehStat = () => VEH_STATS[currentVehicle] || VEH_STATS.kart;
       // 미리보기 카메라 거리용 경계 상자: userData.noFit 이 붙은 하위 트리(숨은 이펙트)는 제외
