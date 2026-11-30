@@ -204,6 +204,19 @@
     .g-stats .gs-row .d.up { color:#6ff3a8; background:rgba(52,240,138,.14); } .g-stats .gs-row .d.dn { color:#ff8a95; background:rgba(255,77,94,.14); } .g-stats .gs-row .d.eq { color:var(--muted); background:rgba(255,255,255,.07); }
     .g-stats .gs-pips { display:flex; gap:3px; } .g-stats .gs-pips i { width:16px; height:7px; border-radius:2px; background:rgba(255,255,255,.14); transform:skewX(-14deg); } .g-stats .gs-pips i.on { background:var(--pc, var(--gsc)); }
     .g-stats .gs-row.wide { grid-column:1 / -1; flex-direction:row; align-items:center; justify-content:space-between; }
+    /* 덕9 특화 스탯(순간부스터 속도 · 출발 부스터) 강조: 도는 그라데이션 테두리 + 은은한 빛 */
+    @property --hla { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+    .g-stats .gs-row.hl, .vstat .st-row.hl { border:1.5px solid transparent; background:linear-gradient(rgba(40,24,14,.94), rgba(40,24,14,.94)) padding-box, conic-gradient(from var(--hla), #ff9248, #ffe17a, #ff4d6a, #ffb36b, #ff9248) border-box; animation:hlSpin 2.6s linear infinite, hlGlow 1.6s ease-in-out infinite; }
+    .vstat .st-row.hl { padding:5px 6px; border-radius:10px; margin:3px -8px; }
+    .vstat .st-row.hl .st-top { white-space:nowrap; gap:6px; }
+    .g-stats .gs-row.hl .k, .vstat .st-row.hl .st-top span:first-child { color:#ffd9b8; }
+    @keyframes hlSpin { to { --hla:360deg; } }
+    @keyframes hlGlow { 0%, 100% { box-shadow:0 0 5px rgba(255,146,72,.3); } 50% { box-shadow:0 0 14px rgba(255,146,72,.7); } }
+    @media (prefers-reduced-motion: reduce) { .g-stats .gs-row.hl, .vstat .st-row.hl { animation:none; box-shadow:0 0 10px rgba(255,146,72,.5); } }
+    /* 멀티플레이 백미러: 테두리만 그리고 안쪽은 캔버스에 직접 렌더 */
+    #rearMirror { display:none; position:fixed; left:50%; top:calc(8px * var(--ui-scale, 1)); transform:translateX(-50%); width:calc(270px * var(--ui-scale, 1)); max-width:46vw; aspect-ratio:3.2 / 1; z-index:11; pointer-events:none; border-radius:9px; border:3px solid rgba(16,22,36,.95); box-shadow:0 0 0 2px rgba(255,255,255,.4), 0 6px 18px rgba(0,0,0,.35); }
+    #rearMirror.on { display:block; }
+    #rearMirror .lbl { position:absolute; left:50%; bottom:-11px; transform:translateX(-50%); padding:1px 8px; border-radius:999px; font-size:10px; font-weight:800; letter-spacing:.06em; color:#fff; background:rgba(16,22,36,.92); }
     .garage .veh-info { display:none; }
     @media (max-width: 720px) and (orientation: portrait) { .g-stats { width:min(220px, 58%); padding:10px 12px; } .g-stats .gs-rows { display:none; } .g-stats .gs-spd b { font-size:26px; } }
     @media (max-height: 520px) { .g-stats .gs-rows { display:none; } }
@@ -937,6 +950,7 @@
     </div>
 
     <!-- 이벤트 배너 -->
+    <div id="rearMirror" aria-hidden="true"><span class="lbl">REAR</span></div>
     <div id="eventBanner" class="fixed top-24 sm:top-28 left-1/2 -translate-x-1/2 z-10 pointer-events-none opacity-0 transition-all duration-200 scale-90">
       <div id="eventBannerBox" class="glass rounded-full px-5 py-2 sm:px-6 flex items-center gap-2.5">
         <span id="eventIcon" class="text-lg">🏁</span>
@@ -6318,8 +6332,8 @@
           { label: '부스터 충전 속도', val: Math.round(st.charge * 100) + '%', pct: st.charge / 1.4 },
           { label: '부스터 지속 시간', val: fmt(st.nitroTime) + '초', pct: st.nitroTime / 3.2 },
           { label: '부스터 가속', val: fmt(st.boostAccel), pct: st.boostAccel / 50 }
-        ].concat(st.instSpeed ? [{ label: '순간부스터 속도', val: pctTxt(st.instSpeed), pct: st.instSpeed / 2 }] : [])
-          .concat(st.startPow ? [{ label: '출발 부스터', val: pctTxt(st.startPow) + ' · ' + fmt(st.startTime) + '초', pct: st.startPow / 2 }] : []);
+        ].concat(st.instSpeed ? [{ label: '순간부스터 속도', val: pctTxt(st.instSpeed), pct: st.instSpeed / 2, hl: true }] : [])
+          .concat(st.startPow ? [{ label: '출발 부스터', val: pctTxt(st.startPow) + ' · ' + fmt(st.startTime) + '초', pct: st.startPow / 2, hl: true }] : []);
         const closeAll = () => document.querySelectorAll('.veh-card.info-open').forEach((c) => c.classList.remove('info-open'));
         document.querySelectorAll('.veh-card').forEach((card) => {
           const id = card.dataset.veh, st = VEH_STATS[id];
@@ -6329,7 +6343,7 @@
           const panel = document.createElement('div');
           panel.className = 'vstat';
           panel.innerHTML = '<div class="st-title">' + name + ' 성능</div>' +
-            rows(st).map((r) => '<div class="st-row"><div class="st-top"><span>' + r.label + '</span><span>' + r.val + '</span></div>' +
+            rows(st).map((r) => '<div class="st-row' + (r.hl ? ' hl' : '') + '"><div class="st-top"><span>' + r.label + '</span><span>' + r.val + '</span></div>' +
               (r.seg !== undefined
                 ? '<div class="st-seg">' + [0, 1, 2].map((n) => '<i' + (n < r.seg ? ' class="on"' : '') + '></i>').join('') + '</div>'
                 : '<div class="st-bar"><i style="width:' + Math.max(6, Math.min(100, Math.round(r.pct * 100))) + '%"></i></div>') + '</div>').join('') +
@@ -9727,8 +9741,8 @@
             const v = cmp ? a.txt(st) + '<span class="to">→</span><span class="cv">' + a.txt(cmp) + '</span>' + arrow(a.f(st), a.f(cmp)) : a.txt(st);
             return '<div class="gs-row"><span class="k">' + a.k + '</span><span class="v">' + v + '</span></div>';
           }).join('') +
-            (st.instSpeed ? '<div class="gs-row wide"><span class="k">' + INST.k + '</span><span class="v">' + INST.txt(st) + (cmp ? '<span class="to">→</span><span class="cv">' + INST.txt(cmp) + '</span>' + arrow(INST.f(st), INST.f(cmp)) : '') + '</span></div>' : '') +
-            (st.startPow ? '<div class="gs-row wide"><span class="k">' + START.k + '</span><span class="v">' + START.txt(st) + (cmp ? '<span class="to">→</span><span class="cv">' + START.txt(cmp) + '</span>' + arrow(START.f(st), START.f(cmp)) : '') + '</span></div>' : '') +
+            (st.instSpeed ? '<div class="gs-row wide hl"><span class="k">' + INST.k + '</span><span class="v">' + INST.txt(st) + (cmp ? '<span class="to">→</span><span class="cv">' + INST.txt(cmp) + '</span>' + arrow(INST.f(st), INST.f(cmp)) : '') + '</span></div>' : '') +
+            (st.startPow ? '<div class="gs-row wide hl"><span class="k">' + START.k + '</span><span class="v">' + START.txt(st) + (cmp ? '<span class="to">→</span><span class="cv">' + START.txt(cmp) + '</span>' + arrow(START.f(st), START.f(cmp)) : '') + '</span></div>' : '') +
             '<div class="gs-row wide"><span class="k">' + SLOT.k + '</span><span class="gs-slot">' + pips(SLOT.f(st), inf.c) +
             (cmp ? '<span class="to">→</span>' + pips(SLOT.f(cmp), cinf.c) + arrow(SLOT.f(st), SLOT.f(cmp)) : '') + '</span></div>';
           const legend = cmpMode ? '<div class="gs-legend">' + '<span><i style="background:' + inf.c + '"></i>' + inf.name + ' (기준)</span>' +
@@ -11304,6 +11318,59 @@
       let lastFrameTime = performance.now();
       let frameRealDt = 0.016; // 상한 없는 실제 프레임 시간 (카운트다운용: 저사양에서도 실제 3.6초에 끝나도록)
 
+      // --------------------------------------------------------------------------
+      // 멀티플레이 백미러: 경기 중 상대가 내 뒤 가까이(45 이내) 있으면 화면 위 가운데에 후방 화면 표시
+      //   렌더 타깃에 뒤쪽을 그린 뒤 좌우 반전(거울) 사각형으로 #rearMirror 테두리 안쪽에 그림
+      // --------------------------------------------------------------------------
+      const rearMirror = (() => {
+        const el = document.getElementById('rearMirror');
+        let rt = null, cam = null, oScene = null, oCam = null, failed = false, holdT = 0, last = 0, on = false, lowRt = null;
+        const NEAR = 45, HOLD = 0.7, sizeV = new THREE.Vector2();
+        function init(low) {
+          const RW = low ? 320 : 560, RH = Math.round(RW / 3.2);
+          if (rt) rt.dispose();
+          rt = new THREE.WebGLRenderTarget(RW, RH); lowRt = low;
+          if (!cam) {
+            cam = new THREE.PerspectiveCamera(46, 3.2, 0.3, 700);
+            oScene = new THREE.Scene(); oCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+            const g = new THREE.PlaneGeometry(2, 2), uv = g.attributes.uv;
+            for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); // 좌우 반전 = 거울
+            oScene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false })));
+          }
+          oScene.children[0].material.map = rt.texture; oScene.children[0].material.needsUpdate = true;
+        }
+        function someoneBehind() {
+          if (!mp.active() || race.phase !== 'racing') return false;
+          const fx = Math.cos(kart.heading), fz = -Math.sin(kart.heading);
+          return mp.marks().some((m) => { const dx = m.x - kart.x, dz = m.z - kart.z; return dx * fx + dz * fz < -1.5 && Math.hypot(dx, dz) < NEAR; });
+        }
+        return function render() {
+          if (failed) return;
+          try {
+            const now = performance.now(), dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
+            holdT = someoneBehind() ? HOLD : Math.max(0, holdT - dt);
+            const vis = holdT > 0 && race.phase === 'racing';
+            if (vis !== on) { on = vis; el.classList.toggle('on', vis); }
+            if (!vis) return;
+            const low = !!gameSettings.low;
+            if (!rt || lowRt !== low) init(low);
+            const fx = Math.cos(kart.heading), fz = -Math.sin(kart.heading), y = kart.y + (kart.hopY || 0);
+            cam.position.set(kart.x - fx * 2.7, y + 1.75, kart.z - fz * 2.7);
+            cam.lookAt(kart.x - fx * 30, y + 0.9, kart.z - fz * 30);
+            const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; // 그림자는 본 화면 것을 재사용
+            renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null);
+            renderer.shadowMap.autoUpdate = au;
+            const r = el.getBoundingClientRect(), cr = renderer.domElement.getBoundingClientRect(), B = 3; // 테두리 두께만큼 안쪽에
+            renderer.getSize(sizeV);
+            const x = r.left - cr.left + B, w = r.width - B * 2, h = r.height - B * 2, yb = cr.height - (r.bottom - cr.top) + B;
+            const ac = renderer.autoClear; renderer.autoClear = false;
+            renderer.setScissorTest(true); renderer.setScissor(x, yb, w, h); renderer.setViewport(x, yb, w, h);
+            renderer.render(oScene, oCam);
+            renderer.setScissorTest(false); renderer.setViewport(0, 0, sizeV.x, sizeV.y); renderer.autoClear = ac;
+          } catch (err) { failed = true; el.classList.remove('on'); console.warn('rear mirror disabled', err); }
+        };
+      })();
+
       function animate(nowMs) {
         requestAnimationFrame(animate);
         if (gamePaused && !pauseSoft) { lastFrameTime = nowMs; return; }
@@ -11330,7 +11397,7 @@
 
         if (vehOpen) { garagePreview(nowMs); garage3d.render(nowMs); }
         let _pd = false; try { _pd = mp.renderPodium(nowMs); } catch (_) {}
-        if (!_pd) renderer.render(scene, camera);
+        if (!_pd) { renderer.render(scene, camera); rearMirror(); }
       }
 
       window.addEventListener('load', () => {
