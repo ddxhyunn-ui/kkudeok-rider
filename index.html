@@ -5541,7 +5541,7 @@
       const VF_SC = [[160,128,160,192],[160,384,160,448]];
       // 시계탑 게이트 (마지막 직선 위) + 아치 밑 양옆 나무 상자: 상자 구간은 방호벽 판정(wo)을 안쪽으로 좁힘
       const VF_TOWER = { x: -100, z: 356 };
-      const VF_CRATE = { wo: 12.5, core: 6.4, ramp: 10 }; // |dz| ≤ core 에서 wo 12.5, ramp 까지 16.5 로 서서히 복귀
+      const VF_CRATE = { wo: 10, core: 6.4, ramp: 11 }; // |dz| ≤ core 에서 wo 10, ramp 까지 16.5 로 서서히 복귀
       function makeFingerTrackData() {
         const W = VF_WPTS, N = W.length, dense = [[W[0][0], W[0][1]]];
         let cx = W[0][0], cz = W[0][1];
@@ -5573,7 +5573,7 @@
           const len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len;
           return { ax, az, bx, bz, dx, dz, nx: -dz, nz: dx, len, hw: VF.lane, wo: VF.laneWo, tA: nearT(ax, az), tB: nearT(bx, bz) };
         });
-        // 시계탑 아래 상자 구간: 양옆 벽 판정을 상자 안쪽 면까지 당김 (도로 폭 33 → 25)
+        // 시계탑 아래 상자 구간: 양옆 벽 판정을 상자 안쪽 면까지 당김 (도로 폭 33 → 20)
         samples.forEach((s) => {
           if (Math.abs(s.x - VF_TOWER.x) > 2) return;
           const dz = Math.abs(s.z - VF_TOWER.z); if (dz >= VF_CRATE.ramp) return;
@@ -5798,7 +5798,7 @@
             c.fillStyle = '#6b4320'; c.fillRect(0, 0, w, 12); c.fillRect(0, h - 12, w, 12); c.fillRect(0, 0, 12, h); c.fillRect(w - 12, 0, 12, h);
             c.save(); c.translate(w / 2, h / 2); c.rotate(Math.PI / 4); c.fillRect(-80, -7, 160, 14); c.restore();
             c.fillStyle = '#3a2412'; [[6, 6], [w - 6, 6], [6, h - 6], [w - 6, h - 6]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 2.6, 0, P2); c.fill(); }); });
-          const crates = [], CW = VF.wo - VF_CRATE.wo; // 상자 더미 폭 4 (12.5 ~ 16.5)
+          const crates = [], CW = VF.wo - VF_CRATE.wo; // 상자 더미 폭 6.5 (10 ~ 16.5)
           [-1, 1].forEach((sd) => {
             const lat = (l0, l1) => TW.x + sd * (l0 + l1) / 2;
             // 가운데 (|dz| ≤ core): 2열 × 5줄, 군데군데 2층
