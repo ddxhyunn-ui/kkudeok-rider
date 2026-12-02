@@ -100,6 +100,9 @@
       transition: opacity 0.16s ease;
     }
     #speedLinesOverlay { overflow: hidden; }
+    /* X 엔진 듀얼부스터 발동 섬광 */
+    #dualFlash { position:absolute; inset:0; z-index:6; pointer-events:none; opacity:0; background:radial-gradient(circle at 50% 60%, rgba(240,255,225,.9) 0%, rgba(150,255,110,.5) 35%, rgba(60,220,110,.0) 75%); }
+    body.gfx-ultra #dualFlash { display:none; }
     body.gfx-ultra #speedLinesOverlay { display:none !important; } /* 최저: 화면 전체 바람 효과 끔 */
     #speedLinesOverlay::before { content: ''; position: absolute; inset: -30%;
       background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.38) 0deg .7deg, transparent .7deg 5deg, rgba(255,214,120,.3) 5deg 5.6deg, transparent 5.6deg 13deg);
@@ -217,6 +220,13 @@
     @property --hla { syntax:'<angle>'; inherits:false; initial-value:0deg; }
     .g-stats .gs-row.hl, .vstat .st-row.hl { border:1.5px solid transparent; background:linear-gradient(rgba(40,24,14,.94), rgba(40,24,14,.94)) padding-box, conic-gradient(from var(--hla), #ff9248, #ffe17a, #ff4d6a, #ffb36b, #ff9248) border-box; animation:hlSpin 2.6s linear infinite, hlGlow 1.6s ease-in-out infinite; }
     .vstat .st-row.hl { padding:5px 6px; border-radius:10px; margin:3px -8px; }
+    /* X 엔진(듀얼부스터) 강조: 연두빛 */
+    .g-stats .gs-row.hl.x, .vstat .st-row.hl.x { background:linear-gradient(rgba(14,34,12,.94), rgba(14,34,12,.94)) padding-box, conic-gradient(from var(--hla), #6ee04a, #eaffd0, #3ee86a, #b6ff6a, #6ee04a) border-box; animation:hlSpin 3s linear infinite, hlGlowX 2.4s ease-in-out infinite; }
+    .g-stats .gs-row.hl.x .k, .vstat .st-row.hl.x .st-top span:first-child { color:#d4ffbf; }
+    .vstat .st-row.hl.x .st-bar i { background:linear-gradient(90deg, #3ee86a, #b6ff6a); }
+    @keyframes hlGlowX { 0%, 100% { box-shadow:0 0 5px rgba(110,224,74,.3); } 50% { box-shadow:0 0 14px rgba(110,224,74,.7); } }
+    .g-stats .gs-type.gs-x { color:#b6ff6a; background:#0d2604; box-shadow:inset 0 0 0 1px #6ee04a; margin-right:4px; }
+    @media (prefers-reduced-motion: reduce) { .g-stats .gs-row.hl.x, .vstat .st-row.hl.x { animation:none; box-shadow:0 0 10px rgba(110,224,74,.5); } }
     .vstat .st-row.hl .st-top { white-space:nowrap; gap:6px; }
     .g-stats .gs-row.hl .k, .vstat .st-row.hl .st-top span:first-child { color:#ffd9b8; }
     @keyframes hlSpin { to { --hla:360deg; } }
@@ -241,6 +251,17 @@
     .g-tab.on { background:var(--amber); color:#1a1200; }
     .g-list { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; margin-top:16px; align-content:start; }
     .g-list.hidden { display:none; }
+    /* 엔진 분류 (전체 / JIU / X) */
+    .g-eng { display:flex; gap:6px; margin-top:12px; }
+    .g-eng-btn { min-width:58px; padding:6px 14px; border-radius:999px; font-weight:800; font-size:13px; letter-spacing:.04em; cursor:pointer; color:var(--muted); background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.18); transition:background .15s, color .15s, border-color .15s; }
+    .g-eng-btn:hover { color:var(--text); background:rgba(255,255,255,.12); }
+    .g-eng-btn.on { color:#1a1200; background:var(--amber); border-color:var(--amber); }
+    .g-eng-btn.on[data-eng="X"] { color:#0d2604; background:#6ee04a; border-color:#6ee04a; }
+    .g-eng ~ .g-list { margin-top:12px; }
+    .veh-card.eng-hide { display:none; }
+    .veh-card .vname { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .veh-eng { display:inline-block; padding:1px 6px; border-radius:6px; font-size:10px; font-weight:800; letter-spacing:.05em; line-height:1.5; color:var(--muted); background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.16); }
+    .veh-eng.x { color:#0d2604; background:#6ee04a; border-color:#6ee04a; }
     .g-right { position:relative; min-height:0; background:transparent; overflow:hidden; }
     #garageCanvas { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
     #garageCanvas.drag { cursor:grabbing; }
@@ -721,6 +742,11 @@
         </div>
         <div class="lbl mt-5" style="letter-spacing:.2em">GARAGE</div>
         <div class="g-title-row"><h2 id="gTitle" class="font-display text-2xl sm:text-3xl font-bold">캐릭터 선택</h2><button id="gCompareBtn" type="button" class="g-cmp-btn" aria-pressed="false" style="display:none">비교</button></div>
+        <div id="gEngine" class="g-eng" role="group" aria-label="엔진 분류" style="display:none">
+          <button type="button" class="g-eng-btn on" data-eng="all" aria-pressed="true">전체</button>
+          <button type="button" class="g-eng-btn" data-eng="JIU" aria-pressed="false">JIU</button>
+          <button type="button" class="g-eng-btn" data-eng="X" aria-pressed="false">X</button>
+        </div>
         <div class="g-list" data-panel="char">
           <button type="button" class="veh-card char-card" data-char="fox"><div class="vimg"><svg viewBox="0 0 160 120"><rect width="160" height="120" fill="#fff4e6"/><ellipse cx="80" cy="108" rx="44" ry="6" fill="#0001"/><path d="M42 52 L50 14 L72 40Z" fill="#f28a2e"/><path d="M118 52 L110 14 L88 40Z" fill="#f28a2e"/><path d="M48 46 L52 24 L64 40Z" fill="#fff4e6"/><path d="M112 46 L108 24 L96 40Z" fill="#fff4e6"/><path d="M46 22 L50 14 L54 20Z" fill="#3a2418"/><path d="M114 22 L110 14 L106 20Z" fill="#3a2418"/><ellipse cx="80" cy="64" rx="42" ry="38" fill="#f28a2e"/><path d="M40 70 Q80 112 120 70 Q104 92 80 92 Q56 92 40 70Z" fill="#fff4e6"/><ellipse cx="80" cy="80" rx="18" ry="12" fill="#fff4e6"/><ellipse cx="80" cy="76" rx="6" ry="4.5" fill="#111"/><ellipse cx="64" cy="58" rx="4.5" ry="6.5" fill="#111"/><ellipse cx="96" cy="58" rx="4.5" ry="6.5" fill="#111"/><circle cx="65.5" cy="55.5" r="1.6" fill="#fff"/><circle cx="97.5" cy="55.5" r="1.6" fill="#fff"/></svg></div><div class="vname">여우</div><div class="vsub">날렵한 주황빛 여우 · 살랑살랑 큰 꼬리</div></button>
           <button type="button" class="veh-card char-card" data-char="pig"><div class="vimg"><svg viewBox="0 0 160 120"><rect width="160" height="120" fill="#ffe8ee"/><ellipse cx="80" cy="108" rx="44" ry="6" fill="#0001"/><ellipse cx="80" cy="64" rx="44" ry="40" fill="#ffb3c4"/><path d="M42 40 L46 16 L68 30Z" fill="#ffb3c4" stroke="#e98aa2" stroke-width="2" stroke-linejoin="round"/><path d="M118 40 L114 16 L92 30Z" fill="#ffb3c4" stroke="#e98aa2" stroke-width="2" stroke-linejoin="round"/><path d="M48 34 L50 22 L60 30Z" fill="#d9708c"/><path d="M112 34 L110 22 L100 30Z" fill="#d9708c"/><ellipse cx="80" cy="76" rx="19" ry="14" fill="#ff98b0" stroke="#e98aa2" stroke-width="2"/><ellipse cx="73" cy="76" rx="3.4" ry="5.2" fill="#c2506e"/><ellipse cx="87" cy="76" rx="3.4" ry="5.2" fill="#c2506e"/><ellipse cx="62" cy="54" rx="4.5" ry="6" fill="#111"/><ellipse cx="98" cy="54" rx="4.5" ry="6" fill="#111"/><circle cx="63.5" cy="51.5" r="1.6" fill="#fff"/><circle cx="99.5" cy="51.5" r="1.6" fill="#fff"/><ellipse cx="52" cy="72" rx="8" ry="5" fill="#ff6f91" opacity=".45"/><ellipse cx="108" cy="72" rx="8" ry="5" fill="#ff6f91" opacity=".45"/></svg></div><div class="vname">돼지</div><div class="vsub">짧은 팔다리 · 돌돌 말린 꼬리</div></button>
@@ -739,6 +765,7 @@
         <button type="button" class="veh-card" data-veh="edge"><span class="veh-info" role="button" tabindex="0" aria-label="카트 성능 보기" title="성능 보기">i</span><div class="vimg"><img alt="팬텀 엣지" src="data:image/jpeg;base64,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"></div><div class="vname">팬텀 엣지</div></button>
         <button type="button" class="veh-card" data-veh="dog9"><span class="veh-info" role="button" tabindex="0" aria-label="카트 성능 보기" title="성능 보기">i</span><div class="vimg"><img alt="덕9" src="data:image/jpeg;base64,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"></div><div class="vname">덕9</div></button>
         <button type="button" class="veh-card" data-veh="fenrir"><span class="veh-info" role="button" tabindex="0" aria-label="카트 성능 보기" title="성능 보기">i</span><div class="vimg"><img alt="블랙 펜리르" src="data:image/jpeg;base64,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"></div><div class="vname">블랙 펜리르</div></button>
+        <button type="button" class="veh-card" data-veh="cottonx"><span class="veh-info" role="button" tabindex="0" aria-label="카트 성능 보기" title="성능 보기">i</span><div class="vimg"><svg viewBox="0 0 160 120"><rect width="160" height="120" fill="#fff"/><ellipse cx="80" cy="98" rx="62" ry="7" fill="#0001"/><path d="M56 50h48l6 40H50z" fill="#3b3e45"/><path d="M62 40c6-8 30-8 36 0" fill="none" stroke="#f29a12" stroke-width="4"/><rect x="14" y="44" width="40" height="46" rx="18" fill="#f3f5f2"/><path d="M16 56c0-8 8-12 18-12h2c10 0 18 4 18 12" fill="#46c31e"/><rect x="106" y="44" width="40" height="46" rx="18" fill="#f3f5f2"/><path d="M106 56c0-8 8-12 18-12h2c10 0 18 4 18 12" fill="#46c31e"/><path d="M62 62h36l-4 28H66z" fill="#f3f5f2"/><path d="M62 62h36l-1 6H63z" fill="#46c31e"/><rect x="70" y="72" width="20" height="4" rx="2" fill="#15171b"/><circle cx="34" cy="80" r="6" fill="#15171b" stroke="#7fe4ff" stroke-width="2"/><circle cx="126" cy="80" r="6" fill="#15171b" stroke="#7fe4ff" stroke-width="2"/><circle cx="80" cy="84" r="4" fill="#15171b" stroke="#7fe4ff" stroke-width="1.6"/></svg></div><div class="vname">코튼X</div></button>
 </div>
       </div>
       <div class="g-right">
@@ -1838,6 +1865,29 @@
           },
           playBoosterReady() {
             playTone(523, 784, 0.16, 'triangle', 0.1);
+          },
+          playDualBoost() {
+            // X 엔진 듀얼부스터: 모았던 기가 "콰앙!" 터짐 — 서브 드롭 2연타 + 밝은 크랙 + 위로 치솟는 스윕 + 반짝 여운
+            try {
+              const c = ensureContext(); if (!c || muted) return;
+              toneAt(210, 34, 0.55, 'sine', 0.38, 0, 0.002);
+              toneAt(150, 30, 0.5, 'sine', 0.3, 0.09, 0.002);
+              noiseBurst(0.07, 9500, 5000, 0.7, 0.2, 'highpass', 0, 0.001);
+              noiseBurst(0.18, 2200, 400, 0.8, 0.2, 'lowpass', 0, 0.002);
+              toneAt(420, 1900, 0.32, 'sawtooth', 0.05, 0.02, 0.004);
+              toneAt(840, 3400, 0.3, 'square', 0.022, 0.04, 0.004);
+              noiseBurst(0.9, 1200, 6200, 1.2, 0.17, 'bandpass', 0.05, 0.08);
+              toneAt(1760, 1780, 0.4, 'sine', 0.03, 0.12, 0.004);
+              toneAt(2637, 2660, 0.34, 'sine', 0.02, 0.18, 0.004);
+            } catch (_) {}
+          },
+          playDualFail() {
+            // 속도 부족: 모은 기가 "푸쉬익" 하고 빠짐
+            try {
+              const c = ensureContext(); if (!c || muted) return;
+              noiseBurst(0.35, 2600, 700, 1.0, 0.07, 'bandpass', 0, 0.01);
+              toneAt(520, 180, 0.28, 'triangle', 0.04, 0, 0.004);
+            } catch (_) {}
           },
           playNitroBoost(dur) {
             // 부스터(Ctrl): 에너지 방출 — 서브 드롭 "쿠웅" + 공명 필터가 확 열리는 "뿌우웅" 파워 스윕
@@ -5552,6 +5602,9 @@
         boosterGauge: 0,
         boosterCount: 0,
         nitroBoostTimer: 0,
+        dualState: 0,
+        dualT: 0,
+        dualAt: 0,
         padBoostTimer: 0,
         trackT: 0,
         lastTrackT: 0,
@@ -6437,8 +6490,16 @@
         //       출발부스터 강화 — startTime: 지속(기본 1.7초), startPow: 최고속도 배율(기본 152%), startKick: 출발 순간 속도(기본 최고속도의 35%)
         dog9: { maxSpeed: 199 / 3.8, charge: 0.99, nitroTime: 1.99, boostAccel: 39.9, maxBoost: 2, turn: 0.99, inst: 1.4, instSpeed: 1.909, noCutBonus: true, startTime: 1.9, startPow: 1.9, startKick: 0.6 },
         // 블랙 펜리르: 스피드 타입 — 최고속력 1위(207km/h), 코너링은 파라곤9보다 조금 높고 충전·부스터 지속은 낮음
-        fenrir: { maxSpeed: 54.5, charge: 0.86, nitroTime: 2.7, boostAccel: 45.5, maxBoost: 2, turn: 1.08 }
+        fenrir: { maxSpeed: 54.5, charge: 0.86, nitroTime: 2.7, boostAccel: 45.5, maxBoost: 2, turn: 1.08 },
+        // ===== X 엔진 =====
+        // 코튼X: 밸런스형 (민트 로드스터와 같은 기본 성능) + X 엔진 듀얼부스터
+        cottonx: { maxSpeed: 51, charge: 1, nitroTime: 2.6, boostAccel: 42, maxBoost: 2, turn: 1.0, engine: 'X' }
       };
+      // 엔진 분류: engine 이 없으면 기존 JIU 엔진
+      const engineOf = (id) => ((VEH_STATS[id] || {}).engine || 'JIU');
+      // X 엔진 듀얼부스터: 부스터 사용 후 기를 모으다가 at초 시점에 minKmh 이상이면 한 번 더 터짐
+      //   pow: 남은 부스터 최고속도 배율 · accel: 부스터 가속 배율 · kick: 터지는 순간 속도(+km/h) · extend: 부스터 지속 연장(초)
+      const DUAL_BOOST = { at: 1.2, minKmh: 250, pow: 1.05, accel: 1.3, kick: 14 / 3.8, extend: 0.45 };
       const vehStat = () => VEH_STATS[currentVehicle] || VEH_STATS.kart;
       // 미리보기 카메라 거리용 경계 상자: userData.noFit 이 붙은 하위 트리(숨은 이펙트)는 제외
       function fitBox(root) {
@@ -6464,7 +6525,8 @@
           { label: '부스터 지속 시간', val: fmt(st.nitroTime) + '초', pct: st.nitroTime / 3.2 },
           { label: '부스터 가속', val: fmt(st.boostAccel), pct: st.boostAccel / 50 }
         ].concat(st.instSpeed ? [{ label: '순간부스터 속도', val: pctTxt(st.instSpeed), pct: st.instSpeed / 2, hl: true }] : [])
-          .concat(st.startPow ? [{ label: '출발 부스터', val: pctTxt(st.startPow) + ' · ' + fmt(st.startTime) + '초', pct: st.startPow / 2, hl: true }] : []);
+          .concat(st.startPow ? [{ label: '출발 부스터', val: pctTxt(st.startPow) + ' · ' + fmt(st.startTime) + '초', pct: st.startPow / 2, hl: true }] : [])
+          .concat(st.engine === 'X' ? [{ label: '듀얼부스터', val: fmt(DUAL_BOOST.at) + '초 · ' + DUAL_BOOST.minKmh + 'km/h↑', pct: 1, hl: true, x: true }] : []);
         const closeAll = () => document.querySelectorAll('.veh-card.info-open').forEach((c) => c.classList.remove('info-open'));
         document.querySelectorAll('.veh-card').forEach((card) => {
           const id = card.dataset.veh, st = VEH_STATS[id];
@@ -6474,7 +6536,7 @@
           const panel = document.createElement('div');
           panel.className = 'vstat';
           panel.innerHTML = '<div class="st-title">' + name + ' 성능</div>' +
-            rows(st).map((r) => '<div class="st-row' + (r.hl ? ' hl' : '') + '"><div class="st-top"><span>' + r.label + '</span><span>' + r.val + '</span></div>' +
+            rows(st).map((r) => '<div class="st-row' + (r.hl ? ' hl' : '') + (r.x ? ' x' : '') + '"><div class="st-top"><span>' + r.label + '</span><span>' + r.val + '</span></div>' +
               (r.seg !== undefined
                 ? '<div class="st-seg">' + [0, 1, 2].map((n) => '<i' + (n < r.seg ? ' class="on"' : '') + '></i>').join('') + '</div>'
                 : '<div class="st-bar"><i style="width:' + Math.max(6, Math.min(100, Math.round(r.pct * 100))) + '%"></i></div>') + '</div>').join('') +
@@ -6502,7 +6564,28 @@
         if (kart.boosterCount <= 0 || isAnyBoostActive() || !inputState.ACCEL) return;
         kart.boosterCount -= 1;
         kart.nitroBoostTimer = vehStat().nitroTime;
+        // X 엔진: 듀얼부스터 기 모으기 시작
+        kart.dualState = vehStat().engine === 'X' ? 1 : 0; kart.dualT = 0;
         audio.playNitroBoost(kart.nitroBoostTimer);
+      }
+
+      // X 엔진 듀얼부스터 진행: 0 없음 · 1 기 모으는 중 · 2 듀얼부스터 발동 · 3 실패(속도 부족)
+      function updateDualBoost(dt) {
+        if (kart.nitroBoostTimer <= 0) { kart.dualState = 0; kart.dualT = 0; return; }
+        if (kart.dualState !== 1) return;
+        kart.dualT += dt;
+        if (kart.dualT < DUAL_BOOST.at) return;
+        if (kart.speed * 3.8 >= DUAL_BOOST.minKmh) {
+          kart.dualState = 2;
+          kart.nitroBoostTimer += DUAL_BOOST.extend;
+          kart.speed += DUAL_BOOST.kick;
+          kart.dualAt = performance.now();
+          audio.playDualBoost();
+        } else {
+          kart.dualState = 3;
+          kart.dualAt = performance.now();
+          audio.playDualFail();
+        }
       }
 
       function startDriftWithDir(dir, isDouble = false) {
@@ -9050,10 +9133,224 @@
         root.visible = false; scene.add(root);
         return { root, bodyTiltGroup: body, driverGroup: driver, setChar: racer.setChar, steeringWheel, wheels, flames, update, skidX: RX, skidZ: RZ };
       }
+      // --------------------------------------------------------------------------
+      // 6-7. X 엔진 카트바디 「코튼X」 (+X 전방) — 밸런스형
+      //   어뢰처럼 길고 둥근 흰 옆 포드 2개 + 가운데 낮은 흰 노즈(초록 눈물방울 줄무늬)
+      //   포드·노즈 앞 아래 푸른 발광 링 · 아래쪽 초록 립 · 콕핏 뒤에서 솟아 뒤로 휘는 초록 테일 핀(붉은 꼬리등)
+      //   카본 리어 펜더 + 금빛 림 휠 · 블랙 시트 + 주황 하네스 · 트윈 배기
+      //   X 엔진 듀얼부스터: 부스터 중 초록 코어에 기를 모으다가 터지면 흰·연두 강화 불꽃(userData.dual)
+      // --------------------------------------------------------------------------
+      function buildCottonX(charId) {
+        const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+
+        // ---- 재질
+        const white = new THREE.MeshPhongMaterial({ color: 0xf4f6f6, shininess: 160, specular: 0xb8c2c8 });
+        const green = new THREE.MeshPhongMaterial({ color: 0x3fc21a, shininess: 140, specular: 0xd0ffb8 });
+        const greenD = new THREE.MeshPhongMaterial({ color: 0x2b9a10, shininess: 110, specular: 0x9cf07a });
+        const gray = new THREE.MeshPhongMaterial({ color: 0x2c2f35, shininess: 60, specular: 0x5c6370 });
+        const black = new THREE.MeshLambertMaterial({ color: 0x121418 });
+        const carbon = new THREE.MeshPhongMaterial({ color: 0x1d2026, shininess: 110, specular: 0x5a6270, side: THREE.DoubleSide });
+        const strap = new THREE.MeshPhongMaterial({ color: 0xc0731f, shininess: 70, specular: 0xffd09a });
+        const silver = new THREE.MeshPhongMaterial({ color: 0xc9cfd6, shininess: 200, specular: 0xffffff });
+        const gold = new THREE.MeshPhongMaterial({ color: 0xf0b21a, shininess: 150, specular: 0xfff0b0 });
+        const blueGlow = new THREE.MeshBasicMaterial({ color: 0x7fe4ff });
+        const blueCore = new THREE.MeshBasicMaterial({ color: 0xeafbff });
+        const halo = new THREE.MeshBasicMaterial({ color: 0x3ab8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+        const redLed = new THREE.MeshBasicMaterial({ color: 0xff2a36 });
+        const coreG = new THREE.MeshBasicMaterial({ color: 0x8dff5c });
+        const tireMat = new THREE.MeshLambertMaterial({ color: 0x15171c });
+        const CORE_BASE = new THREE.Color(0x8dff5c), CORE_HOT = new THREE.Color(0xf2ffe6);
+
+        // ---- 헬퍼
+        const V = (x, y, z) => new THREE.Vector3(x, y, z);
+        const box = (w, h, d, mat, x, y, z, parent = body) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+          m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+        };
+        const limb = (a, b2, r, mat, parent = body) => {
+          const d = new THREE.Vector3().subVectors(b2, a), len = d.length();
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), mat);
+          m.position.copy(a).addScaledVector(d, 0.5);
+          m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+          m.castShadow = true; parent.add(m); return m;
+        };
+        const tube = (pts, r, mat, seg = 30) => {
+          const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, r, 8, false), mat); m.castShadow = true; body.add(m); return m;
+        };
+        // 초타원 로프트: 섹션 [x, 반폭 rz, 반높이 ry, 중심 y, (중심 z)] → 매끈한 어뢰형 면 (EXP 1 = 타원, 작을수록 각짐)
+        const NR = 32;
+        const loft = (secs, mat, zc = 0, EXP = 0.9) => {
+          const sp = (c) => Math.sign(c) * Math.pow(Math.abs(c), EXP);
+          const pos = [], idx = [], zOf = (sc) => zc + (sc[4] || 0);
+          secs.forEach((sc) => { const [x, rz, ry, cy] = sc; for (let j = 0; j < NR; j++) { const a = (j / NR) * Math.PI * 2; pos.push(x, cy + sp(Math.sin(a)) * ry, zOf(sc) + sp(Math.cos(a)) * rz); } });
+          for (let i = 0; i < secs.length - 1; i++) for (let j = 0; j < NR; j++) {
+            const a = i * NR + j, b = i * NR + ((j + 1) % NR), c = (i + 1) * NR + j, d = (i + 1) * NR + ((j + 1) % NR);
+            idx.push(a, c, b, b, c, d);
+          }
+          [0, secs.length - 1].forEach((si) => {
+            const sc = secs[si], ci = pos.length / 3; pos.push(sc[0], sc[3], zOf(sc));
+            for (let j = 0; j < NR; j++) idx.push(ci, si * NR + j, si * NR + ((j + 1) % NR));
+          });
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+          const m = new THREE.Mesh(g, mat); m.castShadow = true; body.add(m); return m;
+        };
+        // 섹션 보간 (x 위치의 [rz, ry, cy])
+        const secAt = (secs, x) => {
+          for (let i = 0; i < secs.length - 1; i++) { const p = secs[i], q = secs[i + 1]; if (x <= p[0] && x >= q[0]) { const t = (p[0] - x) / (p[0] - q[0]); return p.map((v, k) => v + (q[k] - v) * t); } }
+          return x > secs[0][0] ? secs[0] : secs[secs.length - 1];
+        };
+        // 아래 초록 립: 같은 섹션을 납작하게 만들어 아래쪽에 깔면 흰 차체 밑으로 초록 띠가 드러남
+        const lipOf = (secs) => secs.map(([x, rz, ry, cy]) => [x, rz + 0.012, ry * 0.42, cy - ry * 0.7]);
+        // 앞 발광 링: 검은 구멍 + 푸른 링 + 흰 코어 + 은은한 후광
+        const glowRing = (x, y, z, r) => {
+          const hole = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.24, 24), black); hole.rotation.z = Math.PI / 2; hole.position.set(x - 0.1, y, z); body.add(hole);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.2, 10, 32), blueGlow); ring.rotation.y = Math.PI / 2; ring.position.set(x + 0.015, y, z); body.add(ring);
+          const core = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.07, 6, 32), blueCore); core.rotation.y = Math.PI / 2; core.position.set(x + 0.03, y, z); body.add(core);
+          const hl = new THREE.Mesh(new THREE.CircleGeometry(r * 1.7, 28), halo); hl.rotation.y = Math.PI / 2; hl.position.set(x + 0.04, y, z); hl.userData.noFit = true; body.add(hl);
+        };
+
+        // 1) 하부 섀시 + 블랙 콕핏 터브
+        box(3.2, 0.1, 1.3, black, -0.05, 0.2, 0);
+        loft([[0.6, 0.3, 0.12, 0.46], [0.3, 0.48, 0.2, 0.5], [-0.4, 0.55, 0.25, 0.52], [-1.2, 0.52, 0.27, 0.56], [-1.75, 0.42, 0.24, 0.58], [-1.98, 0.24, 0.14, 0.58]], gray, 0, 0.55);
+        box(1.3, 0.08, 0.86, carbon, -0.35, 0.6, 0);
+
+        // 2) 센터 노즈: 낮고 매끈한 흰 어뢰 + 초록 눈물방울 줄무늬(앞이 뾰족) + 아래 초록 립 + 앞 발광 링
+        const noseS = [[2.44, 0.05, 0.05, 0.5], [2.4, 0.16, 0.15, 0.51], [2.3, 0.24, 0.22, 0.53], [2.05, 0.31, 0.28, 0.56], [1.6, 0.34, 0.3, 0.59], [1.0, 0.34, 0.3, 0.61], [0.55, 0.31, 0.27, 0.62], [0.3, 0.24, 0.2, 0.62]];
+        loft(noseS, white);
+        loft(lipOf(noseS.slice(1)), green);
+        {
+          const xs = [1.98, 1.85, 1.6, 1.2, 0.8, 0.45, 0.3];
+          const st = xs.map((x) => { const [, rz, ry, cy] = secAt(noseS, x); const tp = Math.min(1, (1.98 - x) / 0.7), w = 0.62 * Math.sqrt(tp); return [x, rz * w + 0.004, ry * 0.26, cy + ry * 0.84]; });
+          loft(st, green, 0, 0.8);
+        }
+        glowRing(2.36, 0.44, 0, 0.12);
+
+        // 3) 좌우 옆 포드: 길고 둥근 흰 어뢰 (앞이 둥글고 뒤로 갈수록 가늘어짐) + 아래 초록 립 + 앞 발광 링 + 작은 블랙 미러
+        const PZ = 1.0;
+        const podS = [[2.42, 0.07, 0.07, 0.6], [2.36, 0.2, 0.22, 0.61], [2.24, 0.28, 0.31, 0.62], [2.0, 0.34, 0.37, 0.63], [1.55, 0.36, 0.4, 0.64], [0.95, 0.35, 0.39, 0.64],
+          [0.35, 0.32, 0.35, 0.64], [-0.25, 0.27, 0.29, 0.63], [-0.7, 0.18, 0.2, 0.62], [-0.95, 0.06, 0.07, 0.6]];
+        [1, -1].forEach((sd) => {
+          loft(podS, white, PZ * sd);
+          loft(lipOf(podS.slice(1, -1)), green, PZ * sd);
+          glowRing(2.32, 0.43, PZ * sd, 0.105);
+          // 포드 위 작은 블랙 미러
+          limb(V(0.95, 1.0, (PZ - 0.08) * sd), V(0.85, 1.1, (PZ - 0.08) * sd), 0.022, black);
+          const mir = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), black); mir.scale.set(1.4, 0.7, 1); mir.position.set(0.84, 1.12, (PZ - 0.08) * sd); body.add(mir);
+        });
+
+        // 4) 리어: 초록 사이드 바디(포드 꼬리에서 뒤로) · 카본 리어 펜더 · 솟아올라 뒤로 휘는 초록 테일 핀 + 붉은 꼬리등
+        const RX = -1.3, RR = 0.5, RW = 0.42, RZ = 1.04;
+        [1, -1].forEach((sd) => {
+          // 초록 사이드 바디: 콕핏 옆을 감싸며 리어 휠 안쪽까지
+          loft([[-0.2, 0.06, 0.06, 0.6], [-0.5, 0.16, 0.2, 0.64], [-0.95, 0.2, 0.28, 0.7], [-1.45, 0.2, 0.3, 0.72], [-1.85, 0.17, 0.24, 0.7], [-2.08, 0.06, 0.08, 0.68]], green, 0.68 * sd, 0.8);
+          // 카본 리어 펜더: 바퀴 위·뒤를 덮는 반원 쉘
+          const fen = new THREE.Mesh(new THREE.CylinderGeometry(RR + 0.1, RR + 0.1, RW + 0.12, 28, 1, true, Math.PI * 0.42, Math.PI * 1.05), carbon);
+          fen.rotation.x = Math.PI / 2; fen.position.set(RX, RR, RZ * sd); fen.castShadow = true; body.add(fen);
+          // 초록 테일 핀: 콕핏 뒤에서 높이 솟았다가 바퀴 위를 지나 뒤로 뾰족하게 (섹션별 중심 z 이동)
+          const finS = [[0.05, 0.03, 0.03, 0.88, 0.62], [-0.25, 0.1, 0.13, 0.98, 0.66], [-0.6, 0.15, 0.2, 1.16, 0.74], [-0.95, 0.16, 0.2, 1.3, 0.82],
+            [-1.35, 0.15, 0.17, 1.33, 0.9], [-1.8, 0.12, 0.12, 1.25, 0.96], [-2.2, 0.07, 0.07, 1.14, 1.0], [-2.5, 0.02, 0.02, 1.06, 1.02]].map((q) => [q[0], q[1], q[2], q[3], q[4] * sd]);
+          loft(finS, green, 0, 0.75);
+          // 핀 아래 짙은 초록 받침 (핀과 펜더를 이어줌)
+          limb(V(-1.0, 1.12, 0.8 * sd), V(-1.15, 0.72, 0.78 * sd), 0.05, greenD);
+          // 붉은 꼬리등: 핀 끝 아래를 따라 흐르는 LED
+          tube([V(-1.75, 1.18, 0.98 * sd), V(-2.1, 1.08, 1.0 * sd), V(-2.45, 1.02, 1.02 * sd)], 0.022, redLed, 14);
+          box(0.04, 0.08, 0.16, redLed, -2.08, 0.72, 0.68 * sd);
+        });
+
+        // 5) 블랙 시트 + 주황 하네스 스트랩 (등받이 위로 넘어가는 두 줄 + 가로 띠)
+        const seatBack = box(0.16, 0.66, 0.74, black, -0.98, 0.98, 0); seatBack.rotation.z = 0.22;
+        box(0.7, 0.12, 0.7, black, -0.6, 0.72, 0);
+        [0.19, -0.19].forEach((z) => tube([V(-1.6, 0.8, z), V(-1.42, 1.2, z), V(-1.13, 1.38, z), V(-0.92, 1.3, z), V(-0.83, 1.0, z)], 0.038, strap, 24));
+        tube([V(-1.3, 1.24, -0.4), V(-1.34, 1.3, 0), V(-1.3, 1.24, 0.4)], 0.032, strap, 16);
+
+        // 6) 트윈 배기 (은색 노즐 + 기를 모으는 초록 코어) · 부스터 불꽃
+        const flames = [], cores = [];
+        [-0.26, 0.26].forEach((z) => {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.34, 16), silver); p.rotation.z = Math.PI / 2; p.position.set(-1.98, 0.6, z); body.add(p);
+          const rr = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.025, 8, 20), green); rr.rotation.y = Math.PI / 2; rr.position.set(-2.15, 0.6, z); body.add(rr);
+          const core = new THREE.Mesh(new THREE.CircleGeometry(0.09, 18), coreG); core.rotation.y = -Math.PI / 2; core.position.set(-2.16, 0.6, z); body.add(core); cores.push(core);
+          const fg = new THREE.Group(); fg.position.set(-2.18, 0.6, z); fg.visible = false;
+          const gradCone = (r, h, x, stops, o) => {
+            const g = new THREE.ConeGeometry(r, h, 14, 8);
+            const pos = g.attributes.position, cols = [];
+            const cs = stops.map((c) => new THREE.Color(c)), tmpC = new THREE.Color();
+            for (let i = 0; i < pos.count; i++) {
+              const t = Math.min(1, Math.max(0, (pos.getY(i) + h / 2) / h)) * (cs.length - 1);
+              const k = Math.min(cs.length - 2, Math.floor(t));
+              tmpC.copy(cs[k]).lerp(cs[k + 1], t - k);
+              cols.push(tmpC.r, tmpC.g, tmpC.b);
+            }
+            g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+            const f = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false }));
+            f.rotation.z = Math.PI / 2; f.position.x = x; return f;
+          };
+          // 일반 부스터: 금빛 → 주황 → 연두 끝
+          const fire = new THREE.Group();
+          fire.add(gradCone(0.25, 1.9, -0.95, [0xffd84a, 0xff7a1a, 0x7ad21e], 0.8));
+          fire.add(gradCone(0.17, 1.45, -0.72, [0xffffff, 0xffe066, 0xffa030], 0.9));
+          fire.add(gradCone(0.085, 1.0, -0.5, [0xffffff, 0xfff3b0, 0xffc060], 1));
+          // 순간부스터: 흰색 → 하늘색 → 보라 플라즈마
+          const plasma = new THREE.Group();
+          plasma.add(gradCone(0.25, 2.1, -1.05, [0xbff4ff, 0x2ea8ff, 0x7a2cff], 0.8));
+          plasma.add(gradCone(0.17, 1.6, -0.8, [0xffffff, 0x7be8ff, 0x3a7bff], 0.9));
+          plasma.add(gradCone(0.085, 1.1, -0.55, [0xffffff, 0xdff9ff, 0x9fe8ff], 1));
+          plasma.visible = false;
+          // 듀얼부스터: 흰 코어 → 연두 → 에메랄드 (더 길고 굵은 강화 불꽃)
+          const dual = new THREE.Group();
+          dual.add(gradCone(0.32, 2.6, -1.3, [0xeaffd0, 0x5cff3a, 0x00b37a], 0.85));
+          dual.add(gradCone(0.21, 1.9, -0.95, [0xffffff, 0xc8ff7a, 0x3ee86a], 0.92));
+          dual.add(gradCone(0.1, 1.25, -0.62, [0xffffff, 0xffffff, 0xd8ffb0], 1));
+          dual.visible = false;
+          fg.add(fire); fg.add(plasma); fg.add(dual); fg.userData.fire = fire; fg.userData.plasma = plasma; fg.userData.dual = dual;
+          body.add(fg); flames.push(fg);
+        });
+
+        // 7) 핸들
+        const tilt = new THREE.Group(); tilt.position.set(0.56, 1.04, 0); tilt.rotation.z = -0.7; body.add(tilt);
+        const steeringWheel = new THREE.Group(); tilt.add(steeringWheel);
+        const sw = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.04, 8, 22), carbon); sw.rotation.y = Math.PI / 2; steeringWheel.add(sw);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 10), green); hub.rotation.z = Math.PI / 2; steeringWheel.add(hub);
+        for (let k = 0; k < 3; k++) { const s = box(0.024, 0.4, 0.034, silver, 0, 0, 0, steeringWheel); s.rotation.x = (k * Math.PI) / 3; }
+        limb(V(0.72, 0.7, 0), V(0.56, 1.02, 0), 0.04, silver);
+
+        // 8) 레이서 (공용 캐릭터)
+        const racer = racerKit.mount(body, { pos: [-0.45, 0.68, 0], torso: { pos: [0, 0.25, 0], r1: 0.3, r2: 0.38, h: 0.5 }, shoulder: [0.05, 0.5, 0.34], hand: [0.96, 0.4, 0.22], head: [0, 0.95, 0], hip: [0.1, 0.14, 0.17], foot: [0.82, 0.12, 0.2], tail: [-0.55, 0.44, 0], rump: [-0.4, 0.2, 0], pigTail: [-0.66, 0.5, 0] }, charId);
+        const driver = racer.driver;
+
+        // 9) 휠: 블랙 타이어 + 금빛 림 + 은색 디스크 + 초록 허브 (앞바퀴는 포드 아래, 뒷바퀴는 크게 드러남)
+        const wheels = [];
+        [[1.5, 0.27, 0.24, PZ, true], [RX, RR, RW, RZ, false]].forEach(([x, r, w, z0, front]) => [1, -1].forEach((sd) => {
+          const steerPivot = new THREE.Group(); steerPivot.position.set(x, r, z0 * sd); root.add(steerPivot);
+          const spinGroup = new THREE.Group(); steerPivot.add(spinGroup);
+          const cyl = (rr, ww, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, ww, 28), mat); m.rotation.x = Math.PI / 2; spinGroup.add(m); return m; };
+          cyl(r, w, tireMat).castShadow = true;
+          cyl(r * 0.74, w + 0.02, gold);
+          cyl(r * 0.5, w + 0.035, silver);
+          cyl(r * 0.2, w + 0.05, green);
+          for (let k = 0; k < 6; k++) { const s = new THREE.Mesh(new THREE.BoxGeometry(r * 0.12, r * 0.5, w + 0.045), gray); const a = (k / 6) * Math.PI * 2; s.position.set(Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36, 0); s.rotation.z = a + Math.PI / 2; spinGroup.add(s); }
+          wheels.push({ steerPivot, spinGroup, front });
+        }));
+
+        // 10) 듀얼부스터 기 모으기 연출: 부스터 중 배기 코어가 점점 밝아지고, 터지면 하얗게 번쩍
+        let last = 0;
+        const update = (k) => {
+          racer.update(k);
+          const now = performance.now(); last = now;
+          const st = k && k.dualState, ch = st === 1 ? Math.min(1, (k.dualT || 0) / DUAL_BOOST.at) : st === 2 ? 1 : 0;
+          const pulse = st === 1 ? 0.5 + 0.5 * Math.sin(now * (0.012 + ch * 0.03)) : 0;
+          coreG.color.copy(CORE_BASE).lerp(CORE_HOT, st === 2 ? 0.85 : ch * 0.6 * pulse);
+          const s = 1 + (st === 1 ? ch * 0.55 * (0.7 + 0.3 * pulse) : st === 2 ? 0.45 : 0);
+          cores.forEach((c) => c.scale.setScalar(s));
+        };
+
+        root.visible = false; scene.add(root);
+        return { root, bodyTiltGroup: body, driverGroup: driver, setChar: racer.setChar, steeringWheel, wheels, flames, update, skidX: RX, skidZ: RZ };
+      }
 
       let currentChar = 'fox';
       try { const c0 = localStorage.getItem('kkudeokChar'); if (CHAR_IDS.includes(c0)) currentChar = c0; } catch (_) {}
-      const kartRigs = { kart: buildCuteKartAndCharacter(currentChar), bike: buildGoldenStormBlade(currentChar), paragon9: buildParagon9(currentChar), edge: buildPhantomEdge(currentChar), dog9: buildDeok9(), fenrir: buildBlackFenrir(currentChar) };
+      const kartRigs = { kart: buildCuteKartAndCharacter(currentChar), bike: buildGoldenStormBlade(currentChar), paragon9: buildParagon9(currentChar), edge: buildPhantomEdge(currentChar), dog9: buildDeok9(), fenrir: buildBlackFenrir(currentChar), cottonx: buildCottonX(currentChar) };
       kartRigs.kart.skidX = -1.16; kartRigs.kart.skidZ = 1.14;
       let kartRig = kartRigs.kart, currentVehicle = 'kart';
       function setVehicle(id) {
@@ -9109,7 +9406,7 @@
           if (!c) { const used = new Set(markMap.values()); c = markOrder.find((x) => !used.has(x)) || markOrder[markMap.size % markOrder.length]; markMap.set(id, c); }
           return c;
         }
-        const BUILD = { kart: buildCuteKartAndCharacter, bike: buildGoldenStormBlade, paragon9: buildParagon9, edge: buildPhantomEdge, dog9: buildDeok9, fenrir: buildBlackFenrir };
+        const BUILD = { kart: buildCuteKartAndCharacter, bike: buildGoldenStormBlade, paragon9: buildParagon9, edge: buildPhantomEdge, dog9: buildDeok9, fenrir: buildBlackFenrir, cottonx: buildCottonX };
         const buildRig = (key) => { const [v, c] = String(key || 'kart').split('.'); return (BUILD[v] || BUILD.kart)(c || 'fox'); };
         const tx = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
         const setMsg = (t, err) => { [lobbyMsg, roomMsg].forEach((el) => { el.textContent = t || ''; el.style.color = err ? '#ff8a8a' : 'var(--muted)'; }); };
@@ -9195,7 +9492,7 @@
           return true;
         }
 
-        const vName = (v0) => { const v = String(v0 || '').split('.')[0]; return (v === 'bike' ? '블레이드' : v === 'paragon9' ? '파라곤9' : v === 'edge' ? '팬텀 엣지' : v === 'dog9' ? '덕9' : v === 'fenrir' ? '펜리르' : '로드스터'); };
+        const vName = (v0) => { const v = String(v0 || '').split('.')[0]; return (v === 'bike' ? '블레이드' : v === 'paragon9' ? '파라곤9' : v === 'edge' ? '팬텀 엣지' : v === 'dog9' ? '덕9' : v === 'fenrir' ? '펜리르' : v === 'cottonx' ? '코튼X' : '로드스터'); };
         function showView() {
           const isHost = myId === hostId;
           $('roomTitle').textContent = party.title || '신나게 달려볼까!';
@@ -9397,14 +9694,14 @@
             if (!o.visible) return;
             o.position.x += (r.tx - o.position.x) * k; o.position.y += (r.ty - o.position.y) * k; o.position.z += (r.tz - o.position.z) * k;
             const dh = Math.atan2(Math.sin(r.th - o.rotation.y), Math.cos(r.th - o.rotation.y)); o.rotation.y += dh * k;
-            try { if (r.rig.flames) r.rig.flames.forEach((f) => { f.visible = !!r.b; if (f.userData && f.userData.fire) { f.userData.fire.visible = true; if (f.userData.plasma) f.userData.plasma.visible = false; } }); } catch (_) {}
+            try { if (r.rig.flames) r.rig.flames.forEach((f) => { f.visible = !!r.b; if (f.userData && f.userData.fire) { const d2 = r.b === 2; f.userData.fire.visible = !(d2 && f.userData.dual); if (f.userData.plasma) f.userData.plasma.visible = false; if (f.userData.dual) f.userData.dual.visible = d2; f.scale.setScalar(d2 && !f.userData.dual ? 1.3 : 1); } }); } catch (_) {}
             // 레이서 없는 카트(덕9): 상대 화면에서도 받은 속도로 달리는 애니메이션
             if (r.rig.noRider && r.rig.update) { try { r.rig.update({ speed: r.s || 0, maxSpeed: 52, animPhase: now / 1000 }); } catch (_) {} }
           });
           if (active && now - lastSend > 66) {
             lastSend = now;
             tx({ t: 'state', x: +kart.x.toFixed(2), y: +(kart.y + kart.hopY).toFixed(2), z: +kart.z.toFixed(2), h: +(kart.heading + (kart.visualSlipAngle || 0)).toFixed(3), s: +kart.speed.toFixed(1),
-              b: (kart.nitroBoostTimer > 0 || kart.instantBoostTimer > 0 || kart.padBoostTimer > 0) ? 1 : 0, p: +((race.currentLap - 1) + (kart.trackT || 0)).toFixed(3) });
+              b: (kart.dualState === 2 && kart.nitroBoostTimer > 0) ? 2 : (kart.nitroBoostTimer > 0 || kart.instantBoostTimer > 0 || kart.padBoostTimer > 0) ? 1 : 0, p: +((race.currentLap - 1) + (kart.trackT || 0)).toFixed(3) });
           }
           if (now - lastRank > 250) { lastRank = now; drawRank(active); }
         }
@@ -9806,7 +10103,7 @@
       const garage3d = (() => {
         const cv = document.getElementById('garageCanvas');
         const capChar = document.getElementById('gCapChar'), capKart = document.getElementById('gCapKart');
-        const BUILD = { kart: buildCuteKartAndCharacter, bike: buildGoldenStormBlade, paragon9: buildParagon9, edge: buildPhantomEdge, dog9: buildDeok9, fenrir: buildBlackFenrir };
+        const BUILD = { kart: buildCuteKartAndCharacter, bike: buildGoldenStormBlade, paragon9: buildParagon9, edge: buildPhantomEdge, dog9: buildDeok9, fenrir: buildBlackFenrir, cottonx: buildCottonX };
         let gr = null, failed = false;
         const gScene = new THREE.Scene();
         gScene.add(new THREE.HemisphereLight(0xffffff, 0x8a97a8, 0.62));
@@ -9822,7 +10119,7 @@
         const rigs = {};
         let tab = 'char', yaw = 1.05, pitch = 0.22, idle = 0, dragging = false, lastX = 0, lastY = 0, last = 0;
         const view = { tx: 0, ty: 0.9, tz: 0, dist: 9 }, goal = { tx: 0, ty: 0.9, tz: 0, dist: 9 };
-        const KART_NAMES = { kart: '민트 로드스터 카트', bike: '골든 스톰 블레이드', paragon9: '파라곤9', edge: '팬텀 엣지', dog9: '덕9', fenrir: '블랙 펜리르' };
+        const KART_NAMES = { kart: '민트 로드스터 카트', bike: '골든 스톰 블레이드', paragon9: '파라곤9', edge: '팬텀 엣지', dog9: '덕9', fenrir: '블랙 펜리르', cottonx: '코튼X' };
 
         function rigFor(v) {
           if (rigs[v]) return rigs[v];
@@ -9892,12 +10189,33 @@
       // 차고 탭 (캐릭터 / 카트)
       (function setupGarageTabs() {
         const tabs = Array.from(document.querySelectorAll('.g-tab')), title = document.getElementById('gTitle');
+        // 엔진 분류 (전체 / JIU / X): 카드 이름 옆에 엔진 뱃지, 칩으로 걸러 보기
+        const engBar = document.getElementById('gEngine');
+        document.querySelectorAll('.veh-card[data-veh]').forEach((c) => {
+          const eng = engineOf(c.dataset.veh), nm = c.querySelector('.vname');
+          c.dataset.engine = eng;
+          if (nm && !nm.querySelector('.veh-eng')) { const b = document.createElement('span'); b.className = 'veh-eng' + (eng === 'X' ? ' x' : ''); b.textContent = eng; nm.appendChild(b); }
+        });
+        let engSel = 'all';
+        try { const e0 = localStorage.getItem('kkudeokEngine'); if (e0 === 'JIU' || e0 === 'X') engSel = e0; } catch (_) {}
+        const applyEng = () => {
+          engBar.querySelectorAll('.g-eng-btn').forEach((b) => { const on = b.dataset.eng === engSel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+          document.querySelectorAll('.g-list[data-panel="kart"] .veh-card[data-veh]').forEach((c) => c.classList.toggle('eng-hide', engSel !== 'all' && c.dataset.engine !== engSel));
+        };
+        if (engBar) {
+          engBar.querySelectorAll('.g-eng-btn').forEach((b) => b.addEventListener('click', (e) => {
+            e.stopPropagation(); engSel = b.dataset.eng; applyEng();
+            try { localStorage.setItem('kkudeokEngine', engSel); } catch (_) {}
+          }));
+          applyEng();
+        }
         tabs.forEach((b) => b.addEventListener('click', (e) => {
           e.stopPropagation();
           const t = b.dataset.tab;
           tabs.forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
           document.querySelectorAll('.g-list').forEach((l) => l.classList.toggle('hidden', l.dataset.panel !== t));
           title.textContent = t === 'char' ? '캐릭터 선택' : '카트바디 선택';
+          if (engBar) engBar.style.display = t === 'kart' ? '' : 'none';
           garage3d.setTab(t);
           if (t !== 'kart') garageStats.exitCompare();
           garageStats.update(true);
@@ -9922,7 +10240,7 @@
           b.textContent = statsMin ? '+' : '−'; b.setAttribute('aria-expanded', String(!statsMin));
           b.setAttribute('aria-label', statsMin ? '스탯 창 펼치기' : '스탯 창 접기'); b.title = statsMin ? '펼치기' : '접기';
         });
-        const INFO = { kart: { name: '민트 로드스터', type: 'BALANCE', c: '#5ce1ff' }, bike: { name: '골든 스톰 블레이드', type: 'BOOSTER', c: '#ffc93c' }, paragon9: { name: '파라곤9', type: 'SPEED', c: '#ff5a6e' }, edge: { name: '팬텀 엣지', type: 'HANDLING', c: '#b388ff' }, dog9: { name: '덕9', type: 'INSTANT', c: '#ff9248' }, fenrir: { name: '블랙 펜리르', type: 'SPEED', c: '#e8283f' } };
+        const INFO = { kart: { name: '민트 로드스터', type: 'BALANCE', c: '#5ce1ff' }, bike: { name: '골든 스톰 블레이드', type: 'BOOSTER', c: '#ffc93c' }, paragon9: { name: '파라곤9', type: 'SPEED', c: '#ff5a6e' }, edge: { name: '팬텀 엣지', type: 'HANDLING', c: '#b388ff' }, dog9: { name: '덕9', type: 'INSTANT', c: '#ff9248' }, fenrir: { name: '블랙 펜리르', type: 'SPEED', c: '#e8283f' }, cottonx: { name: '코튼X', type: 'BALANCE', c: '#6ee04a', engine: 'X' } };
         const AX = [
           { k: '속력', f: (s) => s.maxSpeed, lo: 49, hi: 55, txt: (s) => Math.round(s.maxSpeed * 3.8) + ' km/h' },
           { k: '코너링', f: (s) => s.turn || 1, lo: 0.97, hi: 1.15, txt: (s) => Math.round((s.turn || 1) * 100) + '%' },
@@ -9933,6 +10251,7 @@
         const SLOT = { k: '부스터 칸수', f: (s) => s.maxBoost };
         // 순간부스터 속도 (순간부스터 특화 카트인 덕9의 능력치 카드에만 표시)
         const INST = { k: '순간부스터 속도', f: (s) => s.instSpeed || 1.54, txt: (s) => pctTxt(s.instSpeed || 1.54) };
+        const DUAL = { k: 'X 듀얼부스터', txt: () => DUAL_BOOST.at.toFixed(1) + '초 후 · ' + DUAL_BOOST.minKmh + 'km/h 이상' };
         const START = { k: '출발 부스터', f: (s) => (s.startPow || 1.52) * (s.startTime || 1.7), txt: (s) => pctTxt(s.startPow || 1.52) + ' · ' + (s.startTime || 1.7).toFixed(1) + '초' };
         const norm = (a, s) => Math.max(0.12, Math.min(1, 0.18 + 0.82 * (a.f(s) - a.lo) / (a.hi - a.lo)));
         const ST = (id) => VEH_STATS[id] || VEH_STATS.kart, INF = (id) => INFO[id] || INFO.kart;
@@ -9952,13 +10271,15 @@
           }).join('') +
             (st.instSpeed ? '<div class="gs-row wide hl"><span class="k">' + INST.k + '</span><span class="v">' + INST.txt(st) + (cmp ? '<span class="to">→</span><span class="cv">' + INST.txt(cmp) + '</span>' + arrow(INST.f(st), INST.f(cmp)) : '') + '</span></div>' : '') +
             (st.startPow ? '<div class="gs-row wide hl"><span class="k">' + START.k + '</span><span class="v">' + START.txt(st) + (cmp ? '<span class="to">→</span><span class="cv">' + START.txt(cmp) + '</span>' + arrow(START.f(st), START.f(cmp)) : '') + '</span></div>' : '') +
+            (st.engine === 'X' || (cmp && cmp.engine === 'X') ? '<div class="gs-row wide hl x"><span class="k">' + DUAL.k + '</span><span class="v">' + (st.engine === 'X' ? DUAL.txt() : '없음') +
+              (cmp ? '<span class="to">→</span><span class="cv">' + (cmp.engine === 'X' ? '있음' : '없음') + '</span>' + arrow(st.engine === 'X' ? 1 : 0, cmp.engine === 'X' ? 1 : 0) : '') + '</span></div>' : '') +
             '<div class="gs-row wide"><span class="k">' + SLOT.k + '</span><span class="gs-slot">' + pips(SLOT.f(st), inf.c) +
             (cmp ? '<span class="to">→</span>' + pips(SLOT.f(cmp), cinf.c) + arrow(SLOT.f(st), SLOT.f(cmp)) : '') + '</span></div>';
           const legend = cmpMode ? '<div class="gs-legend">' + '<span><i style="background:' + inf.c + '"></i>' + inf.name + ' (기준)</span>' +
             (cmp ? '<span class="c"><i style="background:' + cinf.c + '"></i>' + cinf.name + '</span>' : '<span class="pick">비교할 카트를 왼쪽에서 고르세요</span>') + '</div>' : '';
           const spdCmp = cmp ? '<span class="gs-vs">vs <em style="color:' + cinf.c + '">' + Math.round(cmp.maxSpeed * 3.8) + '</em>' + arrow(st.maxSpeed, cmp.maxSpeed) + '</span>' : '';
           el.style.setProperty('--gsc', inf.c); el.classList.toggle('cmp', !!cmp);
-          el.innerHTML = '<div class="gs-top"><div class="gs-name">' + inf.name + '</div><span class="gs-tr"><span class="gs-type">' + inf.type + '</span>' + minBtn() + '</span></div>' +
+          el.innerHTML = '<div class="gs-top"><div class="gs-name">' + inf.name + '</div><span class="gs-tr">' + (st.engine === 'X' ? '<span class="gs-type gs-x">X ENGINE</span>' : '') + '<span class="gs-type">' + inf.type + '</span>' + minBtn() + '</span></div>' +
             '<div class="gs-spd"><b>' + Math.round(st.maxSpeed * 3.8) + '</b><span>km/h 최고속력</span>' + spdCmp + '</div>' + legend +
             '<svg viewBox="0 0 260 205" aria-hidden="true">' + [0.25, 0.5, 0.75, 1].map((r) => '<polygon points="' + ring(r) + '" fill="' + (r === 1 ? 'rgba(255,255,255,.04)' : 'none') + '" stroke="rgba(255,255,255,' + (r === 1 ? 0.28 : 0.12) + ')" stroke-width="1"/>').join('') +
             AX.map((_, i) => { const [x, y] = pt(i, 1); return '<line x1="' + CX + '" y1="' + CY + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="rgba(255,255,255,.12)"/>'; }).join('') +
@@ -10573,6 +10894,7 @@
         if (!inputState.ACCEL) { kart.nitroBoostTimer = 0; if (!kart.instantBoostLocked) kart.instantBoostTimer = 0; }
         if (kart.instantBoostTimer > 0) kart.instantBoostTimer = Math.max(0, kart.instantBoostTimer - dt);
         if (kart.nitroBoostTimer > 0) kart.nitroBoostTimer = Math.max(0, kart.nitroBoostTimer - dt);
+        updateDualBoost(dt);
         if (kart.padBoostTimer > 0) kart.padBoostTimer = Math.max(0, kart.padBoostTimer - dt);
         kart.cutHold = kart.isCutting ? kart.cutHold + dt : 0; // 뉴커팅 유지 시간
         kart.doubleHold = (kart.isDrifting && kart.isDoubleDrifting) ? kart.doubleHold + dt : 0; // 더블드리프트 유지 시간
@@ -10602,6 +10924,7 @@
             const k = 1 - kart.nitroBoostTimer / 0.7;
             nitroMult = 1.56 + (80 / kart.maxSpeed - 1.56) * k;
           }
+          if (kart.dualState === 2) nitroMult *= DUAL_BOOST.pow; // 듀얼부스터: 남은 부스터 최고속도 강화
           boostMult = Math.max(boostMult, nitroMult);
         }
         if (kart.padBoostTimer > 0) boostMult = Math.max(boostMult, 1.78);
@@ -10635,7 +10958,7 @@
 
         // 가속 / 브레이크 / 자연 감속
         if (inputState.ACCEL) {
-          const accelRate = isBoosting ? vehStat().boostAccel : 23;
+          const accelRate = isBoosting ? vehStat().boostAccel * (kart.dualState === 2 && kart.nitroBoostTimer > 0 ? DUAL_BOOST.accel : 1) : 23;
           if (kart.speed < effectiveMaxSpeed && !afterDragging) kart.speed += accelRate * dt;
         } else if (inputState.BRAKE) {
           if (kart.speed > 1.5) {
@@ -11190,6 +11513,116 @@
         return { update, get intensity() { return intensity; } };
       })();
 
+      // --------------------------------------------------------------------------
+      // X 엔진 듀얼부스터 연출
+      //   기 모으기(0~1.2초): 카트 주변에서 연두빛 기가 배기구로 빨려 들어가고 배기구 뒤 기 구슬이 커짐
+      //   발동: 흰·연두 충격파 2겹 + 기 폭발 파편 + 화면 섬광 + 강화 불꽃 (글자·게이지 없음)
+      // --------------------------------------------------------------------------
+      const dualFx = (() => {
+        const host = document.getElementById('gameContainer') || document.body;
+        const flash = document.createElement('div'); flash.id = 'dualFlash'; flash.setAttribute('aria-hidden', 'true'); host.appendChild(flash);
+
+        const G = [0xffffff, 0xdcffb8, 0x8dff5c, 0x3ee86a].map((c) => new THREE.Color(c));
+        const pGeo = new THREE.SphereGeometry(0.13, 6, 5);
+        const mkP = () => { const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; m.frustumCulled = false; scene.add(m); return m; };
+        // 빨려드는 기 입자 (상대 좌표로 관리: 카트를 따라다님)
+        const motes = []; for (let i = 0; i < 34; i++) motes.push({ m: mkP(), age: 1, max: 1, ox: 0, oy: 0, oz: 0 });
+        // 폭발 파편
+        const sparks = []; for (let i = 0; i < 46; i++) sparks.push({ m: mkP(), age: 1, max: 1, vx: 0, vy: 0, vz: 0 });
+        // 충격파 링 2겹
+        const mkRing = (c) => { const r = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); r.visible = false; r.frustumCulled = false; r.renderOrder = 4; scene.add(r); return { r, age: 9, delay: 0 }; };
+        const rings = [mkRing(0xd8ffc0), mkRing(0x6cff4a)];
+        // 배기구 뒤 기 구슬 (모을수록 커짐)
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), new THREE.MeshBasicMaterial({ color: 0x9dff6a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+        orb.visible = false; orb.frustumCulled = false; scene.add(orb);
+        let prevState = 0, spawnAcc = 0, flashT = 0;
+        const tc = new THREE.Color();
+        const basis = () => {
+          const fx = Math.cos(kart.heading), fz = -Math.sin(kart.heading);
+          return { fx, fz, rx: -fz, rz: fx, x: kart.x, y: kart.y + (kart.hopY || 0), z: kart.z };
+        };
+        // 카트 기준 상대 좌표(앞 a, 위 u, 옆 s) → 월드
+        const W = (b, a, u, sd, out) => out.set(b.x + b.fx * a + b.rx * sd, b.y + u, b.z + b.fz * a + b.rz * sd);
+
+        function burst(b) {
+          rings.forEach((R, i) => { R.age = 0; R.delay = i * 0.09; R.r.rotation.set(0, kart.heading + Math.PI / 2, 0); });
+          sparks.forEach((p) => {
+            const a = Math.random() * Math.PI * 2, e = (Math.random() - 0.3) * 1.2, sp = 7 + Math.random() * 13;
+            const dx = Math.cos(a) * Math.cos(e), dy = Math.sin(e), dz = Math.sin(a) * Math.cos(e);
+            W(b, -2.3, 0.7, 0, p.m.position);
+            p.vx = dx * sp + b.fx * kart.speed * 0.6; p.vy = dy * sp * 0.7 + 2; p.vz = dz * sp + b.fz * kart.speed * 0.6;
+            p.age = 0; p.max = 0.35 + Math.random() * 0.4; p.m.visible = true;
+          });
+          flashT = 1;
+        }
+
+        function update(dt, active) {
+          const st = active ? (kart.dualState || 0) : 0;
+          const b = basis();
+          const lite = gfxUltra(), windK = Math.min(1, (gameSettings.wind || 0) * 2);
+          // ---- 상태 변화
+          if (st !== prevState) {
+            if (st === 2) burst(b);
+            prevState = st;
+          }
+          // ---- 기 모으기 입자
+          const charging = st === 1, ch = charging ? Math.min(1, kart.dualT / DUAL_BOOST.at) : 0;
+          if (charging && !lite) {
+            spawnAcc += dt * (22 + ch * 40);
+            while (spawnAcc >= 1) {
+              spawnAcc -= 1;
+              const p = motes.find((q) => q.age >= q.max); if (!p) break;
+              const a = Math.random() * Math.PI * 2, r = 1.6 + Math.random() * 1.6;
+              p.ox = -1.2 + Math.cos(a) * r * 0.8; p.oy = 0.7 + Math.sin(a) * r * 0.6 + 0.4; p.oz = (Math.random() - 0.5) * 3.6;
+              p.age = 0; p.max = 0.32 + Math.random() * 0.22; p.m.visible = true;
+            }
+          } else spawnAcc = 0;
+          const tmpV = new THREE.Vector3();
+          motes.forEach((p) => {
+            if (p.age >= p.max) { if (p.m.visible) p.m.visible = false; return; }
+            p.age += dt; const t = Math.min(1, p.age / p.max), e = t * t;
+            // 배기구(뒤 -2.25, 높이 0.6)로 빨려 들어감
+            W(b, p.ox + (-2.25 - p.ox) * e, p.oy + (0.6 - p.oy) * e, p.oz * (1 - e), tmpV); p.m.position.copy(tmpV);
+            p.m.scale.setScalar(0.6 + (1 - t) * 0.9);
+            tc.copy(G[2]).lerp(G[0], t); p.m.material.color.copy(tc);
+            p.m.material.opacity = Math.sin(t * Math.PI) * 0.95;
+            if (p.age >= p.max) p.m.visible = false;
+          });
+          // ---- 기 구슬
+          const orbK = charging ? ch : 0;
+          orb.visible = orbK > 0.02 && !lite;
+          if (orb.visible) {
+            W(b, -2.55, 0.6, 0, orb.position);
+            const pul = 0.85 + 0.15 * Math.sin(performance.now() * (0.015 + ch * 0.03));
+            orb.scale.setScalar((0.35 + ch * 0.9) * pul);
+            orb.material.opacity = (0.18 + ch * 0.4) * pul;
+          }
+          // ---- 폭발 파편
+          sparks.forEach((p) => {
+            if (p.age >= p.max) { if (p.m.visible) p.m.visible = false; return; }
+            p.age += dt; const t = Math.min(1, p.age / p.max);
+            p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
+            p.vx *= 0.9; p.vz *= 0.9; p.vy -= 9 * dt;
+            p.m.scale.setScalar(0.95 * (1 - t) + 0.15);
+            const k = Math.min(G.length - 2, Math.floor(t * (G.length - 1))); tc.copy(G[k]).lerp(G[k + 1], t * (G.length - 1) - k);
+            p.m.material.color.copy(tc); p.m.material.opacity = (1 - t) * (lite ? 0.5 : 0.85);
+            if (p.age >= p.max) p.m.visible = false;
+          });
+          // ---- 충격파 링 (카트를 따라가며 퍼짐)
+          rings.forEach((R, i) => {
+            if (R.age > 0.6 + R.delay) { R.r.visible = false; return; }
+            R.age += dt; const t = Math.max(0, (R.age - R.delay) / 0.55);
+            R.r.visible = t > 0 && windK > 0.01;
+            W(b, 1.4 - i * 0.6, 0.9, 0, R.r.position); R.r.rotation.set(0, kart.heading + Math.PI / 2, 0);
+            R.r.scale.setScalar(1.2 + t * (i ? 6.5 : 9));
+            R.r.material.opacity = Math.pow(Math.max(0, 1 - t), 1.5) * 0.75 * windK;
+          });
+          // ---- 화면 섬광
+          if (flashT > 0) { flashT = Math.max(0, flashT - dt * 3.2); flash.style.opacity = String(flashT * 0.55 * Math.max(0.35, windK)); }
+        }
+        return { update };
+      })();
+
       function syncKartVisuals() {
         const rumbleY = kart.isDrifting && kart.isGrounded ? Math.sin(kart.animPhase * 6.5) * 0.032 : 0;
         kartRig.root.position.set(kart.x, kart.y + kart.hopY + rumbleY, kart.z);
@@ -11226,11 +11659,15 @@
           f.visible = isBoosting;
           if (isBoosting) {
             const instantOnly = kart.instantBoostTimer > 0 && kart.nitroBoostTimer <= 0 && kart.padBoostTimer <= 0;
-            f.userData.fire.visible = !instantOnly;
+            // X 엔진 듀얼부스터 발동 중: 강화 불꽃 (전용 불꽃이 없는 카트는 일반 불꽃을 더 크게)
+            const dualOn = kart.dualState === 2 && kart.nitroBoostTimer > 0 && !instantOnly;
+            const dualPop = dualOn ? Math.max(0, 1 - (performance.now() - (kart.dualAt || 0)) / 350) : 0; // 터지는 순간 크게 솟구침
+            f.userData.fire.visible = !instantOnly && !(dualOn && f.userData.dual);
             f.userData.plasma.visible = instantOnly;
+            if (f.userData.dual) f.userData.dual.visible = dualOn;
             const flicker = 1.15 + Math.sin(kart.animPhase * 13 + idx * 2.1) * 0.3 + Math.sin(kart.animPhase * 31 + idx) * 0.12;
-            const wob = 1 + Math.sin(kart.animPhase * 17 + idx) * 0.12;
-            f.scale.set(flicker * 1.6, wob, wob);
+            const wob = (1 + Math.sin(kart.animPhase * 17 + idx) * 0.12) * (dualOn ? 1.18 + dualPop * 0.5 : 1);
+            f.scale.set(flicker * 1.6 * (dualOn ? 1.12 + dualPop * 0.7 : 1), wob, wob);
           }
         });
         if (kartRig.update) kartRig.update(kart);
@@ -11598,6 +12035,7 @@
           const _boosting = kart.nitroBoostTimer > 0 || kart.padBoostTimer > 0 || kart.instantBoostTimer > 0;
           const _instantOnly = kart.instantBoostTimer > 0 && kart.nitroBoostTimer <= 0 && kart.padBoostTimer <= 0;
           boostFx.update(dt, _boosting && race.phase !== 'menu', _instantOnly);
+          dualFx.update(dt, race.phase !== 'menu');
         }
         updateCamera(dt);
         updateHUD(nowMs, dt);
