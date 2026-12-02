@@ -5693,15 +5693,8 @@
           });
         }
 
-        // ---- 지름길: 좁은 돌길 + 양옆 벽돌 담 + 입구 나무 아치 '지름길'
-        const signTex = canvasTex(512, 160, (g, w, h) => {
-          g.fillStyle = '#7a4b2a'; g.fillRect(0, 0, w, h); g.fillStyle = '#93613a'; for (let k = 0; k < 5; k++) g.fillRect(0, k * 32 + 2, w, 28);
-          g.strokeStyle = '#4a2c18'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
-          g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe27a'; g.font = '700 72px "Black Han Sans", "Noto Sans KR", sans-serif'; g.fillText('지름길', w / 2, 66);
-          g.fillStyle = '#fff6e0'; g.font = '700 30px "Chakra Petch", "Noto Sans KR", sans-serif'; g.fillText('SHORTCUT · 좁아요!', w / 2, 126);
-        });
+        // ---- 지름길: 좁은 돌길 + 양옆 벽돌 담
         const laneLineMat = new THREE.MeshLambertMaterial({ color: 0xf6f2e6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-        const woodM = lam(0x8a5a34), signM = new THREE.MeshLambertMaterial({ map: signTex });
         SC.forEach((s) => {
           const a0 = VF.road, a1 = s.len - VF.road, w0 = VF.wo, w1 = s.len - VF.wo;
           laneQuad(s, a0, a1, -s.hw - 0.9, s.hw + 0.9, 0.06, 0.06, cobMat, 6, 6).userData.road = true;
@@ -5714,25 +5707,10 @@
             // 담 끝 기둥 (본 도로 벽과 만나는 모서리)
             [w0, w1].forEach((al) => { const p = new THREE.Mesh(new THREE.BoxGeometry(1.3, WALL_H + 0.7, 1.3), capMat); p.position.set(s.ax + s.dx * al + s.nx * (lw + 0.35 * sd), (WALL_H + 0.7) / 2, s.az + s.dz * al + s.nz * (lw + 0.35 * sd)); p.castShadow = true; root.add(p); });
           });
-          // 입구 아치 (본 도로 쪽에서 보이는 간판)
-          const g = new THREE.Group(), al = w0 + 1.2; g.position.set(s.ax + s.dx * al, 0, s.az + s.dz * al); g.rotation.y = Math.atan2(-s.dz, s.dx); root.add(g);
-          [-1, 1].forEach((sd) => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7.2, 0.6), woodM); post.position.set(0, 3.6, sd * (s.wo + 0.35)); post.castShadow = true; g.add(post); });
-          const board = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.6, s.wo * 2 + 1.8), [woodM, signM, woodM, woodM, woodM, woodM]); board.position.y = 6.2; board.castShadow = true; g.add(board);
-          const roofB = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.3, s.wo * 2 + 2.6), lam(0xc0392b)); roofB.position.y = 7.65; g.add(roofB);
-          // 진입 안내 표지판: 지름길 입구 약 36 앞, 샛길 쪽 담 위에서 다가오는 카트를 바라봄
-          {
-            const j = (Math.round(s.tA * n) - 9 + n) % n, q = S[j], sd = Math.sign((s.bx - s.ax) * q.nx + (s.bz - s.az) * q.nz) || 1, off = (VF.wo + 0.9) * sd;
-            const px = q.x + q.nx * off, pz = q.z + q.nz * off, gs = new THREE.Group(); gs.position.set(px, 0, pz); gs.rotation.y = Math.atan2(-q.tx, -q.tz); root.add(gs);
-            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 5.6, 8), lam(0x3a4150)); post.position.y = 2.8; gs.add(post);
-            const arrowTex = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#ffd23f'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2b2b2b'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
-              c.fillStyle = '#2b2b2b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 46px "Black Han Sans", "Noto Sans KR", sans-serif'; c.fillText('지름길', 98, 66);
-              c.save(); c.translate(198, 64); if (sd < 0) c.scale(-1, 1); c.beginPath(); c.moveTo(-26, -12); c.lineTo(4, -12); c.lineTo(4, -28); c.lineTo(32, 0); c.lineTo(4, 28); c.lineTo(4, 12); c.lineTo(-26, 12); c.closePath(); c.fill(); c.restore(); });
-            const bd = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.6), new THREE.MeshLambertMaterial({ map: arrowTex })); bd.position.set(-1.6 * sd, 5.0, 0.12); gs.add(bd);
-            const back = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.8, 0.2), lam(0x3a4150)); back.position.set(-1.6 * sd, 5.0, 0); gs.add(back);
-          }
-          // 화분 (아치 양옆)
-          [-1, 1].forEach((sd) => { const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.6, 1.0, 10), lam(0xb5653a)); pot.position.set(-1.4, 0.5, sd * (s.wo + 0.6)); g.add(pot);
-            const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), lam(sd > 0 ? 0xff5d8f : 0xffd23f)); fl.position.set(-1.4, 1.3, sd * (s.wo + 0.6)); g.add(fl); });
+          // 화분 (샛길 입구 담 끝 양옆)
+          [-1, 1].forEach((sd) => { const al = w0 + 1.0, x = s.ax + s.dx * al + s.nx * sd * (s.wo + 1.6), z = s.az + s.dz * al + s.nz * sd * (s.wo + 1.6);
+            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.6, 1.0, 10), lam(0xb5653a)); pot.position.set(x, 0.5, z); root.add(pot);
+            const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), lam(sd > 0 ? 0xff5d8f : 0xffd23f)); fl.position.set(x, 1.3, z); root.add(fl); });
         });
 
         // ---- 유턴·코너 바깥 벽 위 화살표 표지판 (빨강 바탕 흰 화살표, 진행 방향을 가리킴)
@@ -5761,23 +5739,49 @@
         // ---- 점유 목록 (소품끼리 겹치지 않게)
         const occ = []; const free = (x, z, r) => !occ.some((o) => Math.hypot(o[0] - x, o[1] - z) < o[2] + r);
 
-        // ---- 시계탑 (출발 직선 서쪽 광장)
-        const TW = { x: -168, z: 175 };
+        // ---- 시계탑 게이트: 마지막 직선(아랫길 코너 → 결승선) 위에 걸쳐 서 있고, 카트는 아치 아래로 통과
+        //   서쪽 직선은 x = -100 에서 북쪽(-z)으로 달림 → 탑은 월드 축 정렬 (x = 도로 폭 방향, z = 진행 방향)
+        const TW = { x: -100, z: 356 };
         {
-          const g = new THREE.Group(); g.position.set(TW.x, 0, TW.z); g.rotation.y = Math.PI / 2; root.add(g); occ.push([TW.x, TW.z, 16]);
-          const body = new THREE.Mesh(new THREE.BoxGeometry(10, 30, 10), new THREE.MeshLambertMaterial({ map: facadeTex(0xf1e4c8, false) })); body.position.y = 15; body.castShadow = true; g.add(body);
-          [-1, 1].forEach((a) => [-1, 1].forEach((b) => { const q = new THREE.Mesh(new THREE.BoxGeometry(1.4, 31, 1.4), lam(0xc98b5a)); q.position.set(a * 4.9, 15.5, b * 4.9); g.add(q); }));
-          const top = new THREE.Mesh(new THREE.BoxGeometry(11.4, 9, 11.4), lam(0xfaf2e2)); top.position.y = 34.5; top.castShadow = true; g.add(top);
+          const HW = 25, D = 12, AW = VF.wo + 1.4, AS = 7, AR = 7.5, H1 = 22, TH = 26;
+          const stoneTex = canvasTex(256, 256, (c) => { const r2 = mulberry32(95); c.fillStyle = '#d9cbb0'; c.fillRect(0, 0, 256, 256);
+            for (let y = 0; y < 8; y++) for (let x = -1; x < 5; x++) { const v = 0.88 + r2() * 0.18; c.fillStyle = `rgb(${(240 * v) | 0},${(228 * v) | 0},${(204 * v) | 0})`; c.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28); } }, true);
+          stoneTex.repeat.set(1 / 8, 1 / 8);
+          const stoneM = new THREE.MeshLambertMaterial({ map: stoneTex }), brickM = lam(0xb5533a), trimM = lam(0xfaf2e2);
+          const arch = (sh, rx, ry, rev) => { const N = 24; for (let k = 0; k <= N; k++) { const a = rev ? (k / N) * Math.PI : Math.PI - (k / N) * Math.PI; sh.lineTo(rx * Math.cos(a), AS + ry * Math.sin(a)); } };
+          // 정면 벽 (가운데 타원 아치 통로)
+          const sh = new THREE.Shape(); sh.moveTo(-HW, 0); sh.lineTo(-AW, 0); sh.lineTo(-AW, AS); arch(sh, AW, AR); sh.lineTo(AW, 0); sh.lineTo(HW, 0); sh.lineTo(HW, H1); sh.lineTo(-HW, H1); sh.closePath();
+          const gate = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false, curveSegments: 4 }), stoneM);
+          gate.position.set(TW.x, 0, TW.z - D / 2); gate.castShadow = true; gate.receiveShadow = true; root.add(gate);
+          // 아치 둘레 벽돌 테두리 (살짝 튀어나옴)
+          const T = 1.4, rg = new THREE.Shape(); rg.moveTo(-AW - T, 0); rg.lineTo(-AW - T, AS); arch(rg, AW + T, AR + T); rg.lineTo(AW + T, 0); rg.lineTo(AW, 0); rg.lineTo(AW, AS); arch(rg, AW, AR, true); rg.lineTo(-AW, 0); rg.closePath();
+          const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(rg, { depth: D + 0.8, bevelEnabled: false, curveSegments: 4 }), brickM); ring.position.set(TW.x, 0, TW.z - D / 2 - 0.4); ring.castShadow = true; root.add(ring);
+          const key = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.2, D + 1.2), trimM); key.position.set(TW.x, AS + AR + 0.9, TW.z); root.add(key);
+          // 띠 장식 · 기둥 밑동 · 모서리 벽돌
+          [[0, H1 + 0.4, HW * 2 + 1.2, 0.8, D + 1.2], [0, 1.2, HW * 2 + 0.6, 2.4, D + 0.6]].forEach(([x, y, w, h, d]) => { if (y < 2) { [-1, 1].forEach((sd) => { const b = new THREE.Mesh(new THREE.BoxGeometry(HW - AW - T, h, d), brickM); b.position.set(TW.x + sd * (AW + T + (HW - AW - T) / 2), y, TW.z); root.add(b); }); return; }
+            const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), trimM); b.position.set(TW.x + x, y, TW.z); root.add(b); });
+          [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => { const q = new THREE.Mesh(new THREE.BoxGeometry(1.4, H1, 1.4), brickM); q.position.set(TW.x + sx * (HW - 0.5), H1 / 2, TW.z + sz * (D / 2 - 0.5)); q.castShadow = true; root.add(q); }));
+          // 시계탑 몸통 (게이트 위)
+          const TWD = 14, TWW = 16, bodyTex = stoneTex.clone(); bodyTex.repeat.set(2, 3.2); bodyTex.needsUpdate = true;
+          const body = new THREE.Mesh(new THREE.BoxGeometry(TWW, TH, TWD), new THREE.MeshLambertMaterial({ map: bodyTex })); body.position.set(TW.x, H1 + 0.8 + TH / 2, TW.z); body.castShadow = true; root.add(body);
+          [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => { const q = new THREE.Mesh(new THREE.BoxGeometry(1.5, TH + 0.4, 1.5), brickM); q.position.set(TW.x + sx * (TWW / 2 - 0.2), H1 + 0.8 + TH / 2, TW.z + sz * (TWD / 2 - 0.2)); root.add(q); }));
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(TWW + 2, 1.2, TWD + 2), trimM); cap.position.set(TW.x, H1 + 0.8 + TH + 0.6, TW.z); root.add(cap);
+          // 시계 (네 면)
           const clockTex = canvasTex(256, 256, (c) => { c.fillStyle = '#f7f0dc'; c.beginPath(); c.arc(128, 128, 120, 0, P2); c.fill(); c.lineWidth = 12; c.strokeStyle = '#3a3f55'; c.stroke();
             c.fillStyle = '#3a3f55'; for (let k = 0; k < 12; k++) { const a = k / 12 * P2; c.save(); c.translate(128 + Math.cos(a) * 96, 128 + Math.sin(a) * 96); c.rotate(a); c.fillRect(-10, -4, 20, 8); c.restore(); }
             c.lineCap = 'round'; c.lineWidth = 10; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 + 50, 128 - 30); c.stroke(); c.lineWidth = 7; c.beginPath(); c.moveTo(128, 128); c.lineTo(128 - 8, 128 - 84); c.stroke();
             c.fillStyle = '#c0392b'; c.beginPath(); c.arc(128, 128, 10, 0, P2); c.fill(); });
-          const cm = new THREE.MeshLambertMaterial({ map: clockTex, transparent: true });
-          for (let k = 0; k < 4; k++) { const f = new THREE.Mesh(new THREE.CircleGeometry(4.2, 32), cm), a = k * Math.PI / 2; f.position.set(Math.sin(a) * 5.75, 34.5, Math.cos(a) * 5.75); f.rotation.y = a; g.add(f); }
-          const roof = new THREE.Mesh(new THREE.ConeGeometry(9.2, 12, 4), new THREE.MeshLambertMaterial({ map: roofTex(0xe0782e) })); roof.position.y = 45; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
-          const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 5, 6), lam(0x444444)); spire.position.y = 53; g.add(spire);
-          const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.8), lam(0xffd23f, { side: THREE.DoubleSide })); flag.position.set(1.5, 54.4, 0); g.add(flag);
-          const door = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, 3.6), lam(0x5a3a26)); door.position.set(5.1, 2.5, 0); g.add(door);
+          const cm = new THREE.MeshLambertMaterial({ map: clockTex, transparent: true }), rimM = lam(0x3a3f55), cy = H1 + 0.8 + TH * 0.62;
+          for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, dd = (k % 2 ? TWW : TWD) / 2 + 0.08, f = new THREE.Mesh(new THREE.CircleGeometry(5, 40), cm); f.position.set(TW.x + Math.sin(a) * dd, cy, TW.z + Math.cos(a) * dd); f.rotation.y = a; root.add(f);
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.35, 6, 40), rimM); rim.position.copy(f.position); rim.rotation.y = a; root.add(rim);
+            const win = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.2), lam(0x3d5a7a)); win.position.set(TW.x + Math.sin(a) * dd, H1 + 5.2, TW.z + Math.cos(a) * dd); win.rotation.y = a; root.add(win); }
+          // 지붕 + 첨탑 + 깃발
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(TWW, TWD) / 2 + 1.6, 15, 4), new THREE.MeshLambertMaterial({ map: roofTex(0xe0782e) }));
+          roof.scale.set(TWW / TWD, 1, 1); roof.rotation.y = Math.PI / 4; const roofTop = H1 + 0.8 + TH + 1.2 + 15; roof.position.set(TW.x, roofTop - 7.5, TW.z); roof.castShadow = true; root.add(roof);
+          const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 6, 6), lam(0x444444)); spire.position.set(TW.x, roofTop + 2, TW.z); root.add(spire);
+          const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2), lam(0xffd23f, { side: THREE.DoubleSide })); flag.position.set(TW.x + 1.7, roofTop + 4, TW.z); root.add(flag);
+          // 양쪽 기둥 자리 점유 (가로등·깃발·화단이 겹치지 않게)
+          [-1, 1].forEach((sd) => occ.push([TW.x + sd * (AW + HW) / 2, TW.z, 9]));
         }
 
         // ---- 마을 집: 코스 바깥 + 손가락 사이 (도로를 향해 정면)
@@ -5798,7 +5802,7 @@
         {
           const lamps = []; let last = -99, side = 1;
           for (let j = 0; j < n; j++) { if (cumD[j] - last < 46) continue; const s = S[j], off = (VF.wo + 1.6) * side, x = s.x + s.nx * off, z = s.z + s.nz * off;
-            if (inLaneBox(x, z, 2) || dMain(x, z) < VF.wo + 1) continue; last = cumD[j]; side = -side; lamps.push([x, z, Math.atan2(-s.nz * side, s.nx * side)]); }
+            if (inLaneBox(x, z, 2) || dMain(x, z) < VF.wo + 1 || !free(x, z, 1)) continue; last = cumD[j]; side = -side; lamps.push([x, z, Math.atan2(-s.nz * side, s.nx * side)]); }
           const poleG = new THREE.CylinderGeometry(0.14, 0.22, 6.4, 8), headG = new THREE.SphereGeometry(0.55, 12, 8), cageG = new THREE.CylinderGeometry(0.7, 0.45, 0.5, 6);
           const poleIm = new THREE.InstancedMesh(poleG, lam(0x2f3a4a), lamps.length), headIm = new THREE.InstancedMesh(headG, basic(0xfff2c4), lamps.length), cageIm = new THREE.InstancedMesh(cageG, lam(0x2f3a4a), lamps.length), M = new THREE.Matrix4();
           lamps.forEach(([x, z], i) => { M.makeTranslation(x, 3.2, z); poleIm.setMatrixAt(i, M); M.makeTranslation(x, 6.75, z); headIm.setMatrixAt(i, M); M.makeTranslation(x, 7.25, z); cageIm.setMatrixAt(i, M); occ.push([x, z, 1]); });
@@ -5827,7 +5831,7 @@
               P.push(x0 + ux * L * u0, yy(u0), z0 + uz * L * u0, x0 + ux * L * u1, yy(u1), z0 + uz * L * u1, x0 + ux * L * um, yy(um) - 1.3, z0 + uz * L * um); for (let q = 0; q < 3; q++) Cc.push(c.r, c.g, c.b); }
           };
           let last = -999;
-          for (let j = 0; j < n; j++) { const s = S[j], straight = Math.abs(s.tx) < 0.02 || Math.abs(s.tz) < 0.02; if (!straight || cumD[j] - last < 55) continue; last = cumD[j];
+          for (let j = 0; j < n; j++) { const s = S[j], straight = Math.abs(s.tx) < 0.02 || Math.abs(s.tz) < 0.02; if (!straight || cumD[j] - last < 55 || Math.hypot(s.x - TW.x, s.z - TW.z) < 24) continue; last = cumD[j];
             const off = VF.wo + 1.2, ax = s.x + s.nx * off, az = s.z + s.nz * off, bx = s.x - s.nx * off, bz = s.z - s.nz * off;
             if (inLaneBox(ax, az, 2) || inLaneBox(bx, bz, 2)) continue;
             string(ax, az, bx, bz, 8.6, 1.6); poles.push([ax, az], [bx, bz]); }
