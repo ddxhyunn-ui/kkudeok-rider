@@ -149,7 +149,7 @@ wss.on('connection', (ws) => {
     }
     if (m.t === 'state') {
       me.prog = num(m.p);
-      return broadcast(r, { t: 'state', id: ws.pid, v: me.v, x: num(m.x), y: num(m.y), z: num(m.z), h: num(m.h), s: num(m.s), b: m.b ? 1 : 0, p: num(m.p) }, ws.pid);
+      return broadcast(r, { t: 'state', id: ws.pid, v: me.v, x: num(m.x), y: num(m.y), z: num(m.z), h: num(m.h), s: num(m.s), b: m.b === 2 ? 2 : m.b ? 1 : 0, p: num(m.p) }, ws.pid);
     }
     if (m.t === 'start') {
       if (ws.pid !== r.hostId) return;
