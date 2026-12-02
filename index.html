@@ -6123,7 +6123,7 @@
 
       // ===== 타임어택 랭크 =====
       // S 기준(ms) → A는 S를 반올림한 초 + 4초, A→B 3초, 이후 4초 간격 (B +3, C +7, D +11, E +15)
-      const TA_S = { norteu: 70500, village: 69700, seongdo: 64600, wdc: 71500, sunset: 64000, finger: 75000 };
+      const TA_S = { norteu: 70500, village: 69700, seongdo: 64600, wdc: 71500, sunset: 64000, finger: 83900 };
       const TA_ORDER = ['S', 'A', 'B', 'C', 'D', 'E'];
       const taLimits = (id) => { const a = Math.round(TA_S[id] / 1000) * 1000 + 4000; return { S: TA_S[id], A: a, B: a + 3000, C: a + 7000, D: a + 11000, E: a + 15000 }; };
       const taRank = (id, ms) => { const lim = taLimits(id); return TA_ORDER.find((r) => ms <= lim[r]) || null; };
