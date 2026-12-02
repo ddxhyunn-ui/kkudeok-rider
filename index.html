@@ -6500,6 +6500,7 @@
       const engineOf = (id) => ((VEH_STATS[id] || {}).engine || 'JIU');
       // X 엔진 듀얼부스터: 부스터 사용 후 기를 모으다가 at초 시점에 minKmh 이상이면 한 번 더 터짐
       //   pow: 남은 부스터 최고속도 배율 · accel: 부스터 가속 배율 · kick: 터지는 순간 속도(+km/h) · extend: 부스터 지속 연장(초)
+      const CATCHUP_DELAY_MS = 4000; // 멀티 따라잡기 추가속도: 출발 후 이 시간이 지나야 적용
       const DUAL_BOOST = { at: 1.5, minKmh: 250, pow: 1.05, accel: 1.3, kick: 14 / 3.8, extend: 0.45 };
       const vehStat = () => VEH_STATS[currentVehicle] || VEH_STATS.kart;
       // 미리보기 카메라 거리용 경계 상자: userData.noFit 이 붙은 하위 트리(숨은 이펙트)는 제외
@@ -9786,7 +9787,7 @@
             if (r.me && !tag) nm.insertAdjacentHTML('beforeend', '<span class="tag">ME</span>'); else if (!r.me && tag) tag.remove();
             // 내 줄: 따라잡기 추가속도 표시 (+3.0% ~ +4.5%)
             let cu = nm.querySelector('.cu');
-            if (r.me && catchupTarget > 0) { if (!cu) { nm.insertAdjacentHTML('beforeend', '<span class="cu"></span>'); cu = nm.querySelector('.cu'); } cu.textContent = '+' + (catchupTarget * 100).toFixed(1) + '%'; }
+            if (r.me && catchupTarget > 0 && race.goTime && performance.now() - race.goTime >= CATCHUP_DELAY_MS) { if (!cu) { nm.insertAdjacentHTML('beforeend', '<span class="cu"></span>'); cu = nm.querySelector('.cu'); } cu.textContent = '+' + (catchupTarget * 100).toFixed(1) + '%'; }
             else if (cu) cu.remove();
             const prog = el.querySelector('.prog'), fin = el.querySelector('.fin');
             if (d) { prog.style.display = 'none'; fin.style.display = ''; fin.textContent = '🏁 ' + fmt(d.ms); }
@@ -10990,8 +10991,9 @@
 
         // 부스터 + 끌기: 추가 속도 소폭
         const nitroDragBonus = (kart.nitroBoostTimer > 0 && kart.isDrifting && kart.isDragging) ? 1.04 : 1;
-        // 멀티 따라잡기 보정 (1위 제외 +3%~4.5%): 순위가 바뀌어도 속도가 튀지 않게 부드럽게 따라감
-        const cuTarget = inMpRace() && race.phase === 'racing' && !race.finished ? mp.catchup() : 0;
+        // 멀티 따라잡기 보정 (1위 제외 +3%~4.5%): 출발(GO) 4초 뒤부터 적용, 순위가 바뀌어도 속도가 튀지 않게 부드럽게 따라감
+        const cuReady = race.goTime && performance.now() - race.goTime >= CATCHUP_DELAY_MS;
+        const cuTarget = inMpRace() && race.phase === 'racing' && !race.finished && cuReady ? mp.catchup() : 0;
         kart.catchup = (kart.catchup || 0) + (cuTarget - (kart.catchup || 0)) * Math.min(1, dt * 1.5);
         const effectiveMaxSpeed = kart.maxSpeed * boostMult * nitroDragBonus * (1 + kart.catchup);
         const isBoosting = boostMult > 1.01;
