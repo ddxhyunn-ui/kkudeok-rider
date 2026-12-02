@@ -6499,7 +6499,7 @@
       const engineOf = (id) => ((VEH_STATS[id] || {}).engine || 'JIU');
       // X 엔진 듀얼부스터: 부스터 사용 후 기를 모으다가 at초 시점에 minKmh 이상이면 한 번 더 터짐
       //   pow: 남은 부스터 최고속도 배율 · accel: 부스터 가속 배율 · kick: 터지는 순간 속도(+km/h) · extend: 부스터 지속 연장(초)
-      const DUAL_BOOST = { at: 1.2, minKmh: 250, pow: 1.05, accel: 1.3, kick: 14 / 3.8, extend: 0.45 };
+      const DUAL_BOOST = { at: 1.5, minKmh: 250, pow: 1.05, accel: 1.3, kick: 14 / 3.8, extend: 0.45 };
       const vehStat = () => VEH_STATS[currentVehicle] || VEH_STATS.kart;
       // 미리보기 카메라 거리용 경계 상자: userData.noFit 이 붙은 하위 트리(숨은 이펙트)는 제외
       function fitBox(root) {
@@ -9240,7 +9240,23 @@
         });
 
         // 4) 리어: 초록 사이드 바디(포드 꼬리에서 뒤로) · 카본 리어 펜더 · 솟아올라 뒤로 휘는 초록 테일 핀 + 붉은 꼬리등
+        //    테일 핀 아래 듀얼 분출구: 듀얼부스터가 터질 때만 강화 불꽃을 뿜음
         const RX = -1.3, RR = 0.5, RW = 0.42, RZ = 1.04;
+        const jetCone = (r, h, x, stops, o) => {
+          const g = new THREE.ConeGeometry(r, h, 14, 8);
+          const pos = g.attributes.position, cols = [];
+          const cs = stops.map((c) => new THREE.Color(c)), tmpC = new THREE.Color();
+          for (let i = 0; i < pos.count; i++) {
+            const t = Math.min(1, Math.max(0, (pos.getY(i) + h / 2) / h)) * (cs.length - 1);
+            const k = Math.min(cs.length - 2, Math.floor(t));
+            tmpC.copy(cs[k]).lerp(cs[k + 1], t - k);
+            cols.push(tmpC.r, tmpC.g, tmpC.b);
+          }
+          g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+          const f = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false }));
+          f.rotation.z = Math.PI / 2; f.position.x = x; return f;
+        };
+        const cores = [], wingJets = [], VENT_X = -2.3, VENT_Y = 0.97, VENT_Z = 0.96;
         [1, -1].forEach((sd) => {
           // 초록 사이드 바디: 콕핏 옆을 감싸며 리어 휠 안쪽까지
           loft([[-0.2, 0.06, 0.06, 0.6], [-0.5, 0.16, 0.2, 0.64], [-0.95, 0.2, 0.28, 0.7], [-1.45, 0.2, 0.3, 0.72], [-1.85, 0.17, 0.24, 0.7], [-2.08, 0.06, 0.08, 0.68]], green, 0.68 * sd, 0.8);
@@ -9256,6 +9272,18 @@
           // 붉은 꼬리등: 핀 끝 아래를 따라 흐르는 LED
           tube([V(-1.75, 1.18, 0.98 * sd), V(-2.1, 1.08, 1.0 * sd), V(-2.45, 1.02, 1.02 * sd)], 0.022, redLed, 14);
           box(0.04, 0.08, 0.16, redLed, -2.08, 0.72, 0.68 * sd);
+          // 듀얼 분출구: 핀 꼬리 아래에 매달린 은색 노즐 (끝이 넓어지는 나팔형) + 초록 링 + 기를 모으는 코어
+          const vz = VENT_Z * sd;
+          const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.07, 0.46, 16), silver); noz.rotation.z = Math.PI / 2; noz.position.set(-2.06, VENT_Y, vz); noz.castShadow = true; body.add(noz);
+          limb(V(-1.95, VENT_Y + 0.05, vz), V(-1.98, 1.14, (VENT_Z + 0.02) * sd), 0.03, carbon); // 핀과 이어주는 스트럿
+          const vr = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.022, 8, 20), green); vr.rotation.y = Math.PI / 2; vr.position.set(VENT_X + 0.01, VENT_Y, vz); body.add(vr);
+          const vc = new THREE.Mesh(new THREE.CircleGeometry(0.075, 18), coreG); vc.rotation.y = -Math.PI / 2; vc.position.set(VENT_X, VENT_Y, vz); body.add(vc); cores.push(vc);
+          // 분출 불꽃 (듀얼부스터 전용: 흰 코어 → 연두 → 에메랄드)
+          const jg = new THREE.Group(); jg.position.set(VENT_X - 0.02, VENT_Y, vz); jg.visible = false; jg.userData.noFit = true;
+          jg.add(jetCone(0.2, 1.9, -0.95, [0xeaffd0, 0x5cff3a, 0x00b37a], 0.85));
+          jg.add(jetCone(0.13, 1.4, -0.7, [0xffffff, 0xc8ff7a, 0x3ee86a], 0.92));
+          jg.add(jetCone(0.065, 0.95, -0.48, [0xffffff, 0xffffff, 0xd8ffb0], 1));
+          body.add(jg); wingJets.push(jg);
         });
 
         // 5) 블랙 시트 + 주황 하네스 스트랩 (등받이 위로 넘어가는 두 줄 + 가로 띠)
@@ -9265,7 +9293,7 @@
         tube([V(-1.3, 1.24, -0.4), V(-1.34, 1.3, 0), V(-1.3, 1.24, 0.4)], 0.032, strap, 16);
 
         // 6) 트윈 배기 (은색 노즐 + 기를 모으는 초록 코어) · 부스터 불꽃
-        const flames = [], cores = [];
+        const flames = [];
         [-0.26, 0.26].forEach((z) => {
           const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.34, 16), silver); p.rotation.z = Math.PI / 2; p.position.set(-1.98, 0.6, z); body.add(p);
           const rr = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.025, 8, 20), green); rr.rotation.y = Math.PI / 2; rr.position.set(-2.15, 0.6, z); body.add(rr);
@@ -9342,10 +9370,23 @@
           coreG.color.copy(CORE_BASE).lerp(CORE_HOT, st === 2 ? 0.85 : ch * 0.6 * pulse);
           const s = 1 + (st === 1 ? ch * 0.55 * (0.7 + 0.3 * pulse) : st === 2 ? 0.45 : 0);
           cores.forEach((c) => c.scale.setScalar(s));
+          const dualOn = st === 2 && k.nitroBoostTimer > 0;
+          setDual(dualOn, dualOn ? Math.max(0, 1 - (now - (k.dualAt || 0)) / 420) : 0, now);
         };
+        // 테일 핀 분출구 불꽃: 터지는 순간 크게 솟구쳤다가 듀얼부스터가 끝날 때까지 펄럭임 (상대 카트 표시에도 사용)
+        function setDual(on, pop = 0, now = performance.now()) {
+          wingJets.forEach((j, i) => {
+            j.visible = !!on;
+            if (!on) return;
+            const fl = 1.05 + Math.sin(now * 0.045 + i * 2.3) * 0.22 + Math.sin(now * 0.11 + i) * 0.08;
+            const wob = 1 + Math.sin(now * 0.06 + i) * 0.1;
+            j.scale.set(fl * (1 + pop * 1.1), wob * (1 + pop * 0.6), wob * (1 + pop * 0.6));
+          });
+        }
 
         root.visible = false; scene.add(root);
-        return { root, bodyTiltGroup: body, driverGroup: driver, setChar: racer.setChar, steeringWheel, wheels, flames, update, skidX: RX, skidZ: RZ };
+        return { root, bodyTiltGroup: body, driverGroup: driver, setChar: racer.setChar, steeringWheel, wheels, flames, update, setDual, skidX: RX, skidZ: RZ,
+          dualVents: [[VENT_X, VENT_Y, VENT_Z], [VENT_X, VENT_Y, -VENT_Z]] };
       }
 
       let currentChar = 'fox';
@@ -9695,6 +9736,7 @@
             o.position.x += (r.tx - o.position.x) * k; o.position.y += (r.ty - o.position.y) * k; o.position.z += (r.tz - o.position.z) * k;
             const dh = Math.atan2(Math.sin(r.th - o.rotation.y), Math.cos(r.th - o.rotation.y)); o.rotation.y += dh * k;
             try { if (r.rig.flames) r.rig.flames.forEach((f) => { f.visible = !!r.b; if (f.userData && f.userData.fire) { const d2 = r.b === 2; f.userData.fire.visible = !(d2 && f.userData.dual); if (f.userData.plasma) f.userData.plasma.visible = false; if (f.userData.dual) f.userData.dual.visible = d2; f.scale.setScalar(d2 && !f.userData.dual ? 1.3 : 1); } }); } catch (_) {}
+            if (r.rig.setDual) { try { r.rig.setDual(r.b === 2, 0, now); } catch (_) {} } // 코튼X: 상대 화면에서도 테일 핀 분출
             // 레이서 없는 카트(덕9): 상대 화면에서도 받은 속도로 달리는 애니메이션
             if (r.rig.noRider && r.rig.update) { try { r.rig.update({ speed: r.s || 0, maxSpeed: 52, animPhase: now / 1000 }); } catch (_) {} }
           });
@@ -11515,7 +11557,7 @@
 
       // --------------------------------------------------------------------------
       // X 엔진 듀얼부스터 연출
-      //   기 모으기(0~1.2초): 카트 주변에서 연두빛 기가 배기구로 빨려 들어가고 배기구 뒤 기 구슬이 커짐
+      //   기 모으기(0~1.5초): 카트 주변에서 연두빛 기가 배기구로 빨려 들어가고 배기구 뒤 기 구슬이 커짐
       //   발동: 흰·연두 충격파 2겹 + 기 폭발 파편 + 화면 섬광 + 강화 불꽃 (글자·게이지 없음)
       // --------------------------------------------------------------------------
       const dualFx = (() => {
@@ -11546,10 +11588,13 @@
 
         function burst(b) {
           rings.forEach((R, i) => { R.age = 0; R.delay = i * 0.09; R.r.rotation.set(0, kart.heading + Math.PI / 2, 0); });
-          sparks.forEach((p) => {
+          // 듀얼 분출구가 있는 카트(코튼X): 파편의 절반은 테일 핀 분출구에서 터짐
+          const vents = (kartRig && kartRig.dualVents) || [];
+          sparks.forEach((p, i) => {
             const a = Math.random() * Math.PI * 2, e = (Math.random() - 0.3) * 1.2, sp = 7 + Math.random() * 13;
             const dx = Math.cos(a) * Math.cos(e), dy = Math.sin(e), dz = Math.sin(a) * Math.cos(e);
-            W(b, -2.3, 0.7, 0, p.m.position);
+            const v = vents.length && i % 2 ? vents[(i >> 1) % vents.length] : null;
+            if (v) W(b, v[0] - 0.15, v[1], v[2], p.m.position); else W(b, -2.3, 0.7, 0, p.m.position);
             p.vx = dx * sp + b.fx * kart.speed * 0.6; p.vy = dy * sp * 0.7 + 2; p.vz = dz * sp + b.fz * kart.speed * 0.6;
             p.age = 0; p.max = 0.35 + Math.random() * 0.4; p.m.visible = true;
           });
