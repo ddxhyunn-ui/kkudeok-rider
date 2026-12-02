@@ -5540,7 +5540,7 @@
       // 지름길: [시작 x, z, 끝 x, z] (양 끝 = 손가락 두 직선의 중심선, 시작 → 끝 방향으로 달림)
       const VF_SC = [[160,128,160,192],[160,384,160,448]];
       // 시계탑 게이트 (마지막 직선 위) + 아치 밑 양옆 나무 상자: 상자 구간은 방호벽 판정(wo)을 안쪽으로 좁힘
-      const VF_TOWER = { x: -100, z: 356 };
+      const VF_TOWER = { x: -100, z: 224 }; // 서쪽 직선 한가운데
       const VF_CRATE = { wo: 10, core: 6.4, ramp: 11 }; // |dz| ≤ core 에서 wo 10, ramp 까지 16.5 로 서서히 복귀
       function makeFingerTrackData() {
         const W = VF_WPTS, N = W.length, dense = [[W[0][0], W[0][1]]];
@@ -5603,6 +5603,7 @@
           dirLight.target.position.set(kart.x, kart.y, kart.z);
           dirLight.position.set(kart.x + SUN_DIR.x * 320, kart.y + SUN_DIR.y * 320, kart.z + SUN_DIR.z * 320);
           flagSway.forEach((f) => { f.m.rotation.y = f.r0 + Math.sin(t * f.sp + f.ph) * 0.22; });
+          if (root.userData.waterTex) { root.userData.waterTex.offset.y = (t * 0.05) % 1; root.userData.waterTex.offset.x = Math.sin(t * 0.3) * 0.02; }
         };
 
         // ---- 거리 함수 (본 도로 + 지름길)
@@ -5612,17 +5613,45 @@
         const dRoad = (x, z) => { let m = dMain(x, z); SC.forEach((s) => { m = Math.min(m, dSeg(x, z, s) + (VF.wo - VF.laneWo)); }); return m; };
         const inLaneBox = (x, z, pad) => SC.some((s) => { const rx = x - s.ax, rz = z - s.az, al = rx * s.dx + rz * s.dz; return al > -1 && al < s.len + 1 && Math.abs(rx * s.nx + rz * s.nz) < s.wo + pad; });
 
-        // ---- 지면: 잔디 (트랙 중심 기준 넓은 평지)
-        const GCX = 80, GCZ = 224, GS = 2600;
+        // ---- 강: 남쪽에서 올라와 아랫길(서쪽 직각 코너 직전) 다리 밑을 지나, 마지막 두 직선 사이 수로로 동쪽으로 흐르다 끝남
+        //   RV.pts = 강 중심선 [x, z, 물 반폭] (남쪽은 넓고, 두 직선 사이 수로는 좁게), 물높이 RV.wy, 바닥 RV.by, 둑 경사 폭 RV.bank / 다리는 도로가 강을 건너는 곳(BR)
+        const RV = { wy: -4.2, by: -6.2, bank: 5, pts: [[150, 1120, 16], [90, 870, 15], [10, 700, 14], [-22, 590, 13], [-22, 480, 12], [-22, 416, 8.5], [110, 416, 8.5]] };
+        const BR = { x: -22, z: 448 };
+        const dRiv = (x, z) => { let m = 1e9; for (let k = 0; k < RV.pts.length - 1; k++) { const [ax, az, ha] = RV.pts[k], [bx, bz, hb] = RV.pts[k + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); m = Math.min(m, Math.hypot(x - ax - dx * u, z - az - dz * u) - (ha + (hb - ha) * u)); } return m; };
+        const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+        const rivH = (x, z) => RV.by * (1 - sm(-1, RV.bank - 1, dRiv(x, z)));
+        root.userData.noGrass = (x, z) => dRiv(x, z) < RV.bank + 1 || dMain(x, z) < VF.wo + 0.8; // 고 그래픽 풀포기: 강·도로(상자 구간) 위에는 안 심음
+
+        // ---- 지면: 잔디 (트랙 중심 기준 넓은 평지) + 강 둘레는 촘촘한 지형 조각으로 파냄
+        const GCX = 80, GCZ = 224, GS = 2600, PX0 = -70, PX1 = 180, PZ0 = 390, PZ1 = 1160;
         {
+          const tint = (x, z) => { const k = 0.8 + fbm(x / 120 + 4, z / 120 + 4, 61, 3) * 0.4, b = 1 - sm(-1, RV.bank + 1.5, dRiv(x, z)); return [k * (1.02 + b * 0.05), k * (1 - b * 0.18), k * (0.9 - b * 0.3)]; };
           const geo = new THREE.PlaneGeometry(GS, GS, 130, 130), pos = geo.attributes.position, cols = [];
-          for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + GCX, z = -pos.getY(i) + GCZ, k = 0.8 + fbm(x / 120 + 4, z / 120 + 4, 61, 3) * 0.4; cols.push(k * 1.02, k, k * 0.9); }
+          for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + GCX, z = -pos.getY(i) + GCZ, k = 0.8 + fbm(x / 120 + 4, z / 120 + 4, 61, 3) * 0.4; cols.push(k * 1.02, k, k * 0.9);
+            if (x > PX0 + 22 && x < PX1 - 22 && z > PZ0 + 22 && z < PZ1 - 22) pos.setZ(i, -9); } // 강 지형 조각 밑으로 숨김
           geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
           const gmap = createGrassTexture(); gmap.repeat.set(GS / 16, GS / 16);
-          const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: gmap, vertexColors: true }));
+          const gMat = new THREE.MeshLambertMaterial({ map: gmap, vertexColors: true });
+          const ground = new THREE.Mesh(geo, gMat);
           ground.rotation.x = -Math.PI / 2; ground.position.set(GCX, 0, GCZ); ground.receiveShadow = true; root.add(ground);
+          // 강 지형 조각: 큰 지면과 같은 UV(월드 좌표)·재질이라 이음매가 보이지 않음
+          const STP = 3, NX = Math.round((PX1 - PX0) / STP), NZ = Math.round((PZ1 - PZ0) / STP), P = [], U = [], Cc = [], I = [];
+          for (let iz = 0; iz <= NZ; iz++) for (let ix = 0; ix <= NX; ix++) {
+            const x = PX0 + ix * STP, z = PZ0 + iz * STP, edge = ix === 0 || iz === 0 || ix === NX || iz === NZ;
+            P.push(x, edge ? 0 : rivH(x, z), z); U.push((x - GCX + GS / 2) / GS, (-(z - GCZ) + GS / 2) / GS); Cc.push(...tint(x, z));
+            if (ix < NX && iz < NZ) { const a = iz * (NX + 1) + ix, b = a + NX + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
+          }
+          const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); pg.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); pg.setIndex(I); pg.computeVertexNormals();
+          const patch = new THREE.Mesh(pg, gMat); patch.receiveShadow = true; root.add(patch);
+          // 물: 지형 조각 범위의 수평면 (둑 밖은 지면에 가려짐), 물결 무늬가 천천히 흐름
+          const wTex = canvasTex(256, 256, (c, w, h) => { const r2 = mulberry32(97); c.fillStyle = '#3f8fd2'; c.fillRect(0, 0, w, h);
+            for (let k = 0; k < 140; k++) { const x = r2() * w, y = r2() * h, L = 14 + r2() * 30; c.strokeStyle = `rgba(${r2() < 0.5 ? '210,236,255' : '30,90,160'},${0.25 + r2() * 0.35})`; c.lineWidth = 1.5 + r2() * 2;
+              [0, -w].forEach((ox) => { c.beginPath(); c.moveTo(x + ox, y); c.quadraticCurveTo(x + ox + L / 2, y - 3, x + ox + L, y); c.stroke(); }); } }, true);
+          wTex.repeat.set((PX1 - PX0) / 24, (PZ1 - PZ0) / 24);
+          const water = new THREE.Mesh(new THREE.PlaneGeometry(PX1 - PX0, PZ1 - PZ0), new THREE.MeshPhongMaterial({ map: wTex, color: 0xcfe8ff, specular: 0x9ab8d8, shininess: 80 }));
+          water.rotation.x = -Math.PI / 2; water.position.set((PX0 + PX1) / 2, RV.wy, (PZ0 + PZ1) / 2); water.receiveShadow = true; root.add(water);
+          root.userData.waterTex = wTex;
         }
-
         // ---- 리본 헬퍼 (닫힌 코스: 인덱스 j 는 n 을 넘으면 처음으로)
         const cumD = [0]; for (let i = 1; i <= n; i++) { const a = S[(i - 1) % n], b = S[i % n]; cumD.push(cumD[i - 1] + Math.hypot(b.x - a.x, b.z - a.z)); }
         const cumAt = (j) => (j <= n ? cumD[j] : cumD[n] + cumD[j - n]);
@@ -5703,6 +5732,40 @@
           });
         }
 
+        // ---- 돌다리: 아랫길이 강을 건너는 곳, 강 위로 둥근 아치가 뚫린 돌 다리 (윗면 = 도로 높이)
+        {
+          const stoneTex2 = canvasTex(256, 256, (c) => { const r2 = mulberry32(98); c.fillStyle = '#b8aa92'; c.fillRect(0, 0, 256, 256);
+            for (let y = 0; y < 8; y++) for (let x = -1; x < 5; x++) { const v = 0.86 + r2() * 0.2; c.fillStyle = `rgb(${(214 * v) | 0},${(202 * v) | 0},${(180 * v) | 0})`; c.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28); } }, true);
+          stoneTex2.repeat.set(1 / 6, 1 / 6);
+          const HWB = 27, AWB = 12.5, YB = RV.by - 0.6, SPR = RV.wy, TOP = -0.7, LEN = (VF.wo + 0.7) * 2 + 2;
+          const archPts = (sh, rx, top, rev) => { for (let k = 0; k <= 24; k++) { const a = rev ? (k / 24) * Math.PI : Math.PI - (k / 24) * Math.PI; sh.lineTo(rx * Math.cos(a), SPR + (top - SPR) * Math.sin(a)); } };
+          // 다리 몸통: 단면(x = 도로 방향, y = 높이)을 강 흐름 방향(z, 도로 폭)으로 밀어냄 → 아치 터널로 강이 지나감
+          const sh = new THREE.Shape(); sh.moveTo(-HWB, YB); sh.lineTo(-AWB, YB); sh.lineTo(-AWB, SPR); archPts(sh, AWB, TOP); sh.lineTo(AWB, YB); sh.lineTo(HWB, YB); sh.lineTo(HWB, 0); sh.lineTo(-HWB, 0); sh.closePath();
+          const body = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: LEN, bevelEnabled: false, curveSegments: 4 }), new THREE.MeshLambertMaterial({ map: stoneTex2 }));
+          body.position.set(BR.x, 0, BR.z - LEN / 2); body.castShadow = true; body.receiveShadow = true; root.add(body);
+          // 아치 둘레 붉은 벽돌 테두리 (다리 양쪽 면)
+          const T = 1.1, rg = new THREE.Shape(); rg.moveTo(-AWB - T, YB); rg.lineTo(-AWB - T, SPR); archPts(rg, AWB + T, TOP + T); rg.lineTo(AWB + T, YB); rg.lineTo(AWB, YB); rg.lineTo(AWB, SPR); archPts(rg, AWB, TOP, true); rg.lineTo(-AWB, YB); rg.closePath();
+          const rgGeo = new THREE.ExtrudeGeometry(rg, { depth: 0.6, bevelEnabled: false, curveSegments: 4 }), rgM = lam(0xb5533a);
+          [-1, 1].forEach((sd) => { const m = new THREE.Mesh(rgGeo, rgM); m.position.set(BR.x, 0, BR.z + sd * (LEN / 2 + 0.3) - 0.3); m.castShadow = true; root.add(m); });
+          // 다리 위: 돌 포장 노면 (차선은 그대로 보임) + 양옆 돌 난간 + 네 모서리 등불 기둥 → 달리면서 다리임을 알 수 있게
+          const deckM = new THREE.MeshLambertMaterial({ map: stoneTex2.clone(), side: THREE.DoubleSide }); deckM.map.repeat.set(1 / 6, 1 / 6); deckM.map.needsUpdate = true;
+          const onBr = S.map((q) => Math.abs(q.z - BR.z) < 1 && Math.abs(q.x - BR.x) < HWB - 1), b0 = onBr.indexOf(true), b1 = onBr.lastIndexOf(true);
+          if (b0 >= 0) strip(b0, b1 - b0, -VF.road, VF.road, 0.05, deckM, { us: 6, vs: 6 }).userData.road = true;
+          const railM = lam(0xf1e8d4), balG = new THREE.CylinderGeometry(0.22, 0.3, 1.2, 8), bal = [];
+          [-1, 1].forEach((sd) => {
+            const z = BR.z + sd * (VF.wo + 0.35);
+            for (let x = BR.x - HWB + 2.2; x <= BR.x + HWB - 2.2; x += 1.6) bal.push([x, z]);
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(HWB * 2, 0.4, 0.9), railM); rail.position.set(BR.x, WALL_H + 1.42, z); rail.castShadow = true; root.add(rail);
+            [-1, 1].forEach((ex) => {
+              const pil = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.6, 1.9), railM); pil.position.set(BR.x + ex * HWB, 1.8, z); pil.castShadow = true; root.add(pil);
+              const capP = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.4, 2.3), lam(0xb5533a)); capP.position.set(BR.x + ex * HWB, 3.8, z); root.add(capP);
+              const lan = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 8), basic(0xfff2c4)); lan.position.set(BR.x + ex * HWB, 4.5, z); root.add(lan);
+            });
+          });
+          const bim = new THREE.InstancedMesh(balG, railM, bal.length), BM = new THREE.Matrix4();
+          bal.forEach(([x, z], i) => { BM.makeTranslation(x, WALL_H + 0.62, z); bim.setMatrixAt(i, BM); }); root.add(bim);
+        }
+
         // ---- 지름길: 좁은 돌길 + 양옆 벽돌 담
         const laneLineMat = new THREE.MeshLambertMaterial({ color: 0xf6f2e6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
         SC.forEach((s) => {
@@ -5748,6 +5811,8 @@
 
         // ---- 점유 목록 (소품끼리 겹치지 않게)
         const occ = []; const free = (x, z, r) => !occ.some((o) => Math.hypot(o[0] - x, o[1] - z) < o[2] + r);
+        // 강과 둑 자리는 비움 (집·나무·가로등·화단이 물에 서지 않게)
+        for (let k = 0; k < RV.pts.length - 1; k++) { const [ax, az, ha] = RV.pts[k], [bx, bz, hb] = RV.pts[k + 1], L = Math.hypot(bx - ax, bz - az); for (let d = 0; d <= L; d += 5) occ.push([ax + (bx - ax) * d / L, az + (bz - az) * d / L, ha + (hb - ha) * d / L + RV.bank]); }
 
         // ---- 시계탑 게이트: 마지막 직선(서쪽 직선, 결승 직전 직각 코너 앞) 위에 걸쳐 서 있고, 카트는 아치 아래로 통과
         //   서쪽 직선은 x = -100 에서 북쪽(-z)으로 달림 → 탑은 월드 축 정렬 (x = 도로 폭 방향, z = 진행 방향)
@@ -5863,7 +5928,7 @@
               P.push(x0 + ux * L * u0, yy(u0), z0 + uz * L * u0, x0 + ux * L * u1, yy(u1), z0 + uz * L * u1, x0 + ux * L * um, yy(um) - 1.3, z0 + uz * L * um); for (let q = 0; q < 3; q++) Cc.push(c.r, c.g, c.b); }
           };
           let last = -999;
-          for (let j = 0; j < n; j++) { const s = S[j], straight = Math.abs(s.tx) < 0.02 || Math.abs(s.tz) < 0.02; if (!straight || cumD[j] - last < 55 || Math.hypot(s.x - TW.x, s.z - TW.z) < 24) continue; last = cumD[j];
+          for (let j = 0; j < n; j++) { const s = S[j], straight = Math.abs(s.tx) < 0.02 || Math.abs(s.tz) < 0.02; if (!straight || cumD[j] - last < 55 || Math.hypot(s.x - TW.x, s.z - TW.z) < 24 || dRiv(s.x, s.z) < RV.bank + 4) continue; last = cumD[j];
             const off = VF.wo + 1.2, ax = s.x + s.nx * off, az = s.z + s.nz * off, bx = s.x - s.nx * off, bz = s.z - s.nz * off;
             if (inLaneBox(ax, az, 2) || inLaneBox(bx, bz, 2)) continue;
             string(ax, az, bx, bz, 8.6, 1.6); poles.push([ax, az], [bx, bz]); }
@@ -6627,8 +6692,9 @@
             for (let i = 0; i < S.length; i += 1) {
               const s = S[i]; if (id === 'village' && s.y > 1.2) continue;
               for (const sd of [-1, 1]) for (let r = 0; r < 2; r++) {
-                const off = s.wo + 1.2 + rnd() * 7, al = (rnd() - 0.5) * 3;
-                gl.push([s.x + s.nx * off * sd + s.tx * al, s.y, s.z + s.nz * off * sd + s.tz * al]);
+                const off = s.wo + 1.2 + rnd() * 7, al = (rnd() - 0.5) * 3, gx = s.x + s.nx * off * sd + s.tx * al, gz = s.z + s.nz * off * sd + s.tz * al;
+                if (root.userData.noGrass && root.userData.noGrass(gx, gz)) continue;
+                gl.push([gx, s.y, gz]);
               }
             }
           }
