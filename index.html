@@ -685,6 +685,7 @@
     #mpRank .nm { display:flex; align-items:center; gap:5px; font-size:13px; font-weight:700; line-height:1.1; white-space:nowrap; overflow:hidden; }
     #mpRank .nm b { overflow:hidden; text-overflow:ellipsis; font-weight:700; }
     #mpRank .rr.me .nm b { color:var(--amber); }
+    #mpRank .cu { flex:none; font-size:9px; font-weight:800; padding:2px 5px; border-radius:6px; background:rgba(52,240,138,.18); color:#6ff3a8; letter-spacing:.02em; margin-left:3px; }
     #mpRank .tag { flex:none; font-size:9px; font-weight:800; padding:2px 5px; border-radius:6px; background:var(--amber); color:#1a1200; letter-spacing:.04em; }
     #mpRank .prog { margin-top:5px; height:3px; border-radius:3px; background:rgba(255,255,255,.12); overflow:hidden; }
     #mpRank .prog i { display:block; height:100%; border-radius:3px; transition:width .3s linear; }
@@ -9751,13 +9752,20 @@
         const rankRows = new Map(), RK_H = 44;
         rankEl.innerHTML = '<div class="rk-head"><span class="lbl live"><i></i>LIVE RANK</span><span class="lbl rk-cnt"></span></div><div class="rk-list"></div>';
         const rankList = rankEl.querySelector('.rk-list'), rankCnt = rankEl.querySelector('.rk-cnt');
+        // 멀티 따라잡기 보정: 1위를 제외하고 순위가 낮을수록 최고속도 +3%(2위) ~ +4.5%(꼴찌), 사이 순위는 균등 분배
+        let catchupTarget = 0;
+        const CATCHUP_MIN = 0.03, CATCHUP_MAX = 0.045;
         function drawRank(active) {
-          if (!active) { rankEl.style.display = 'none'; return; }
+          if (!active) { catchupTarget = 0; rankEl.style.display = 'none'; return; }
           const done = new Map(results.map((r, i) => [r.id, { i, ms: r.ms }]));
           const rows = [{ id: myId, name: myName(), p: (race.currentLap - 1) + (kart.trackT || 0), me: true }];
           remotes.forEach((r, id) => rows.push({ id, name: r.name, p: r.p }));
           rows.sort((a, b) => { const da = done.get(a.id), db = done.get(b.id); if (da && db) return da.i - db.i; if (da) return -1; if (db) return 1; return b.p - a.p; });
           const laps = race.totalLaps || 2, seen = new Set();
+          {
+            const i = rows.findIndex((r) => r.me), n = rows.length;
+            catchupTarget = (i <= 0 || n < 2 || done.has(myId) || race.finished) ? 0 : CATCHUP_MIN + (CATCHUP_MAX - CATCHUP_MIN) * (n > 2 ? (i - 1) / (n - 2) : 0);
+          }
           rows.forEach((r, i) => {
             seen.add(r.id);
             let el = rankRows.get(r.id);
@@ -9776,6 +9784,10 @@
             nm.querySelector('b').textContent = r.name;
             const tag = nm.querySelector('.tag');
             if (r.me && !tag) nm.insertAdjacentHTML('beforeend', '<span class="tag">ME</span>'); else if (!r.me && tag) tag.remove();
+            // 내 줄: 따라잡기 추가속도 표시 (+3.0% ~ +4.5%)
+            let cu = nm.querySelector('.cu');
+            if (r.me && catchupTarget > 0) { if (!cu) { nm.insertAdjacentHTML('beforeend', '<span class="cu"></span>'); cu = nm.querySelector('.cu'); } cu.textContent = '+' + (catchupTarget * 100).toFixed(1) + '%'; }
+            else if (cu) cu.remove();
             const prog = el.querySelector('.prog'), fin = el.querySelector('.fin');
             if (d) { prog.style.display = 'none'; fin.style.display = ''; fin.textContent = '🏁 ' + fmt(d.ms); }
             else {
@@ -10054,6 +10066,7 @@
 
         return {
           active() { return inRoom; },
+          catchup() { return inRoom ? catchupTarget : 0; },
           myColor() { return markOf(myId); },
           marks() {   // 미니맵용: 보이는 상대 라이더들의 위치/방향/색
             const out = [];
@@ -10977,7 +10990,10 @@
 
         // 부스터 + 끌기: 추가 속도 소폭
         const nitroDragBonus = (kart.nitroBoostTimer > 0 && kart.isDrifting && kart.isDragging) ? 1.04 : 1;
-        const effectiveMaxSpeed = kart.maxSpeed * boostMult * nitroDragBonus;
+        // 멀티 따라잡기 보정 (1위 제외 +3%~4.5%): 순위가 바뀌어도 속도가 튀지 않게 부드럽게 따라감
+        const cuTarget = inMpRace() && race.phase === 'racing' && !race.finished ? mp.catchup() : 0;
+        kart.catchup = (kart.catchup || 0) + (cuTarget - (kart.catchup || 0)) * Math.min(1, dt * 1.5);
+        const effectiveMaxSpeed = kart.maxSpeed * boostMult * nitroDragBonus * (1 + kart.catchup);
         const isBoosting = boostMult > 1.01;
 
         // 끌기: 드리프트 후 끌리는 동안 드리프트 방향의 방향키를 누르면(이미 누르고 있어도) 끌기로 전환되어 키를 떼거나 반대키를 누를 때까지 유지
