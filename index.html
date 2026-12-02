@@ -5539,6 +5539,9 @@
       const VF_WPTS = [[-100,300,0],[-100,0,40],[182,0,32],[182,64,32],[-32,64,32],[-32,128,32],[262,128,32],[262,192,32],[-32,192,32],[-32,256,32],[182,256,32],[182,320,32],[-32,320,32],[-32,384,32],[262,384,32],[262,448,32],[-100,448,40]];
       // 지름길: [시작 x, z, 끝 x, z] (양 끝 = 손가락 두 직선의 중심선, 시작 → 끝 방향으로 달림)
       const VF_SC = [[160,128,160,192],[160,384,160,448]];
+      // 시계탑 게이트 (마지막 직선 위) + 아치 밑 양옆 나무 상자: 상자 구간은 방호벽 판정(wo)을 안쪽으로 좁힘
+      const VF_TOWER = { x: -100, z: 356 };
+      const VF_CRATE = { wo: 12.5, core: 6.4, ramp: 10 }; // |dz| ≤ core 에서 wo 12.5, ramp 까지 16.5 로 서서히 복귀
       function makeFingerTrackData() {
         const W = VF_WPTS, N = W.length, dense = [[W[0][0], W[0][1]]];
         let cx = W[0][0], cz = W[0][1];
@@ -5569,6 +5572,13 @@
         const shortcuts = VF_SC.map(([ax, az, bx, bz]) => {
           const len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len;
           return { ax, az, bx, bz, dx, dz, nx: -dz, nz: dx, len, hw: VF.lane, wo: VF.laneWo, tA: nearT(ax, az), tB: nearT(bx, bz) };
+        });
+        // 시계탑 아래 상자 구간: 양옆 벽 판정을 상자 안쪽 면까지 당김 (도로 폭 33 → 25)
+        samples.forEach((s) => {
+          if (Math.abs(s.x - VF_TOWER.x) > 2) return;
+          const dz = Math.abs(s.z - VF_TOWER.z); if (dz >= VF_CRATE.ramp) return;
+          const u = Math.max(0, Math.min(1, (dz - VF_CRATE.core) / (VF_CRATE.ramp - VF_CRATE.core)));
+          s.wo = VF_CRATE.wo + (VF.wo - VF_CRATE.wo) * u;
         });
         return { curve, samples, shortcuts, length: LEN };
       }
@@ -5741,7 +5751,7 @@
 
         // ---- 시계탑 게이트: 마지막 직선(아랫길 코너 → 결승선) 위에 걸쳐 서 있고, 카트는 아치 아래로 통과
         //   서쪽 직선은 x = -100 에서 북쪽(-z)으로 달림 → 탑은 월드 축 정렬 (x = 도로 폭 방향, z = 진행 방향)
-        const TW = { x: -100, z: 356 };
+        const TW = VF_TOWER;
         {
           const HW = 25, D = 12, AW = VF.wo + 1.4, AS = 7, AR = 7.5, H1 = 22, TH = 26;
           const stoneTex = canvasTex(256, 256, (c) => { const r2 = mulberry32(95); c.fillStyle = '#d9cbb0'; c.fillRect(0, 0, 256, 256);
@@ -5782,6 +5792,28 @@
           const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2), lam(0xffd23f, { side: THREE.DoubleSide })); flag.position.set(TW.x + 1.7, roofTop + 4, TW.z); root.add(flag);
           // 양쪽 기둥 자리 점유 (가로등·깃발·화단이 겹치지 않게)
           [-1, 1].forEach((sd) => occ.push([TW.x + sd * (AW + HW) / 2, TW.z, 9]));
+          // 아치 밑 양옆 갈색 나무 상자 더미 (도로 가장자리를 조금씩 막음, 안쪽 면 = 벽 판정 VF_CRATE.wo)
+          const crateTex = canvasTex(128, 128, (c, w, h) => { const r2 = mulberry32(96); c.fillStyle = '#9a6634'; c.fillRect(0, 0, w, h);
+            for (let k = 0; k < 4; k++) { const v = 0.85 + r2() * 0.25; c.fillStyle = `rgb(${(164 * v) | 0},${(110 * v) | 0},${(58 * v) | 0})`; c.fillRect(12, 12 + k * 26, w - 24, 23); }
+            c.fillStyle = '#6b4320'; c.fillRect(0, 0, w, 12); c.fillRect(0, h - 12, w, 12); c.fillRect(0, 0, 12, h); c.fillRect(w - 12, 0, 12, h);
+            c.save(); c.translate(w / 2, h / 2); c.rotate(Math.PI / 4); c.fillRect(-80, -7, 160, 14); c.restore();
+            c.fillStyle = '#3a2412'; [[6, 6], [w - 6, 6], [6, h - 6], [w - 6, h - 6]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 2.6, 0, P2); c.fill(); }); });
+          const crates = [], CW = VF.wo - VF_CRATE.wo; // 상자 더미 폭 4 (12.5 ~ 16.5)
+          [-1, 1].forEach((sd) => {
+            const lat = (l0, l1) => TW.x + sd * (l0 + l1) / 2;
+            // 가운데 (|dz| ≤ core): 2열 × 5줄, 군데군데 2층
+            for (let r = 0; r < 5; r++) for (let q = 0; q < 2; q++) {
+              const sz = 2.5, z = TW.z - VF_CRATE.core + sz / 2 + r * (VF_CRATE.core * 2 - sz) / 4, l0 = VF_CRATE.wo + q * CW / 2;
+              crates.push([lat(l0, l0 + CW / 2), sz / 2, z, CW / 2 - 0.04, sz - 0.06, 2.5, 0]);
+              if ((r + q + (sd > 0 ? 1 : 0)) % 2 === 0) crates.push([lat(l0, l0 + CW / 2), sz + 1.0, z + 0.15, 1.9, 2.0, 1.9, (r - 2) * 0.12 * sd]);
+            }
+            // 양 끝 (core ~ ramp): 바깥쪽 작은 상자로 비스듬히 줄어듦
+            [-1, 1].forEach((fz) => { const z = TW.z + fz * (VF_CRATE.core + 1.4), l0 = VF_CRATE.wo + CW * 0.45; crates.push([lat(l0, VF.wo), 1.0, z, VF.wo - l0 - 0.05, 2.0, 2.4, 0.06 * fz]);
+              crates.push([lat(VF.wo - 1.4, VF.wo), 0.75, TW.z + fz * (VF_CRATE.ramp - 1.2), 1.35, 1.5, 1.5, 0.2]); });
+          });
+          const cim = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ map: crateTex }), crates.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+          crates.forEach(([x, y, z, w, h, d, yaw], i) => { Q.setFromAxisAngle(UP, yaw); M.compose(new THREE.Vector3(x, y, z), Q, new THREE.Vector3(w, h, d)); cim.setMatrixAt(i, M); });
+          cim.castShadow = true; cim.receiveShadow = true; root.add(cim);
         }
 
         // ---- 마을 집: 코스 바깥 + 손가락 사이 (도로를 향해 정면)
