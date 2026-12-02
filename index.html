@@ -9843,11 +9843,8 @@
           const blade = box(0.55, 0.5, 0.05, red, 1.1, 0.98, 0.2 * sd); blade.rotation.x = -0.38 * sd; blade.rotation.z = -0.12;
         });
 
-        // 디테일: 후드 위 붉은 X 엠블럼 (경사 따라) + 은색 센터 라인
+        // 디테일: 후드 은색 센터 라인
         {
-          const g = new THREE.Group(); g.position.set(1.55, 0.735, 0); g.rotation.z = -0.29; shell.add(g);
-          [0.8, -0.8].forEach((r) => { const b = box(0.4, 0.025, 0.065, emblem, 0, 0, 0, g); b.rotation.y = r; });
-          const c = box(0.09, 0.03, 0.09, emblem, 0, 0.004, 0, g); c.rotation.y = Math.PI / 4;
           tube([new THREE.Vector3(2.2, 0.52, 0), new THREE.Vector3(1.85, 0.62, 0)], 0.012, silver, 4);
           tube([new THREE.Vector3(1.25, 0.82, 0), new THREE.Vector3(0.7, 0.8, 0)], 0.012, silver, 4);
         }
