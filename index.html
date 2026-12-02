@@ -9394,6 +9394,77 @@
           dualVents: [[VENT_X, VENT_Y, VENT_Z], [VENT_X, VENT_Y, -VENT_Z]] };
       }
 
+      // 금속 광택 셰이더 보강 (Phong 재질에 주입): 평평한 면에도 흰 그라데이션 빛반사가 보이게
+      //   ① 그라데이션(아래를 향한 면은 짙게, 위를 향한 면은 밝게) ② 대각선 흰 빛반사 띠 — 보는 각도(법선)에 따라 면 위를 미끄러짐
+      //   ③ 가장자리 흰 림 광택. o: { band 세기, rim 세기, freq 띠 간격, lo/hi 그라데이션 밝기 }
+      function addSheen(mat, o = {}) {
+        const band = o.band ?? 0.6, rim = o.rim ?? 0.35, freq = o.freq ?? 5.5, lo = o.lo ?? 0.74, hi = o.hi ?? 1.14, tint = o.tint || [1.0, 0.97, 0.86];
+        const key = ['sheen', band, rim, freq, lo, hi, tint.join('_')].join('|');
+        mat.customProgramCacheKey = () => key;
+        mat.onBeforeCompile = (sh) => {
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSheenPos;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSheenPos = position;');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSheenPos;')
+            .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', [
+              '{',
+              '  vec3 sp = vSheenPos;',
+              '  vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);',
+              '  float gy = clamp(dot(normal, upV) * 0.5 + 0.5, 0.0, 1.0);',
+              '  outgoingLight *= mix(' + lo.toFixed(3) + ', ' + hi.toFixed(3) + ', gy);',
+              '  float facing = clamp(dot(normal, vec3(0.0, 0.0, 1.0)), 0.0, 1.0);',
+              '  float d = (sp.x + sp.z) * 0.7 + sp.y * 1.5 + dot(normal, vec3(0.55, 0.65, 0.5)) * 2.2;',
+              '  float w = sin(d * ' + freq.toFixed(2) + ');',
+              '  float streak = smoothstep(0.62, 0.97, w) + 0.45 * smoothstep(0.9, 1.0, sin(d * ' + (freq * 2.3).toFixed(2) + ' + 1.3));',
+              '  vec3 tintC = vec3(' + tint.map((v) => v.toFixed(3)).join(', ') + ');',
+              '  outgoingLight += tintC * streak * ' + band.toFixed(3) + ' * (0.35 + 0.65 * facing);',
+              '  outgoingLight += tintC * pow(1.0 - facing, 3.0) * ' + rim.toFixed(3) + ';',
+              '}',
+              'gl_FragColor = vec4( outgoingLight, diffuseColor.a );'].join('\n')); // r128 Phong: 최종 색 직전에 주입
+        };
+        return mat;
+      }
+
+      // 금속 광택용 스튜디오 반사 맵 (한 번만 만들어 공유): 검은 배경 위 흰색 그라데이션 소프트박스·띠 조명
+      //   AddOperation 으로 금색 위에 더해지면, 차체가 움직일 때 흰 빛반사가 면을 따라 흘러감
+      let _studioEnv = null;
+      function studioEnvMap() {
+        if (_studioEnv) return _studioEnv;
+        const N = 128;
+        const face = (kind) => {
+          const cv = document.createElement('canvas'); cv.width = cv.height = N;
+          const g = cv.getContext('2d');
+          g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
+          const band = (y, h, a) => { // 위아래로 부드럽게 퍼지는 흰 띠
+            const gr = g.createLinearGradient(0, y - h, 0, y + h);
+            gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.42, 'rgba(255,255,255,' + a * 0.75 + ')'); gr.addColorStop(0.5, 'rgba(255,255,255,' + a + ')');
+            gr.addColorStop(0.58, 'rgba(255,255,255,' + a * 0.75 + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = gr; g.fillRect(0, y - h, N, h * 2);
+          };
+          const box = (x, y, w, h, a) => { // 가장자리가 부드러운 사각 소프트박스
+            for (let k = 0; k < 6; k++) { const pad = k * 2.5; g.fillStyle = 'rgba(255,255,255,' + (a * (k === 0 ? 1 : 0.16)) + ')'; g.fillRect(x - pad, y - pad, w + pad * 2, h + pad * 2); }
+          };
+          if (kind === 'top') {
+            const rg = g.createRadialGradient(N / 2, N / 2, 4, N / 2, N / 2, N * 0.62);
+            rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.45, 'rgba(255,250,235,.55)'); rg.addColorStop(1, 'rgba(255,240,210,.08)');
+            g.fillStyle = rg; g.fillRect(0, 0, N, N);
+          } else if (kind === 'bottom') {
+            g.fillStyle = 'rgba(60,40,10,.25)'; g.fillRect(0, 0, N, N);
+          } else {
+            // 위쪽 하늘빛(밝음) → 아래 어둠 그라데이션 + 수평 반사 띠 2줄 + 소프트박스
+            const sky = g.createLinearGradient(0, 0, 0, N); sky.addColorStop(0, 'rgba(255,255,250,1)'); sky.addColorStop(0.3, 'rgba(255,248,225,.7)'); sky.addColorStop(0.5, 'rgba(255,230,180,.18)'); sky.addColorStop(0.62, 'rgba(0,0,0,0)');
+            g.fillStyle = sky; g.fillRect(0, 0, N, N);
+            band(N * 0.36, N * 0.07, 1);
+            band(N * 0.6, N * 0.035, 0.7);
+            if (kind === 'a') box(N * 0.18, N * 0.12, N * 0.22, N * 0.12, 0.95);
+            if (kind === 'b') box(N * 0.6, N * 0.1, N * 0.18, N * 0.16, 0.9);
+          }
+          return cv;
+        };
+        const tex = new THREE.CubeTexture([face('a'), face('b'), face('top'), face('bottom'), face('b'), face('a')]);
+        tex.needsUpdate = true;
+        _studioEnv = tex; return tex;
+      }
+
       // --------------------------------------------------------------------------
       // 6-8. X 엔진 바이크 「골든 스톰 블레이드 X」 (+X 전방) — 부스터형
       //   날카롭게 각진 금빛 노즈 + 은색 비크 · 검은 헤드라이트 밴드 + 붉은 라인 · 높은 파란 윈드스크린 · 금빛 미러 포드
@@ -9404,21 +9475,23 @@
       // --------------------------------------------------------------------------
       function buildGoldenStormBladeX(charId) {
         const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-        const gold = new THREE.MeshPhongMaterial({ color: 0xffc81e, shininess: 180, specular: 0xfff5c0 });
-        const goldDeep = new THREE.MeshPhongMaterial({ color: 0xeea010, shininess: 150, specular: 0xffe08a });
-        const silver = new THREE.MeshPhongMaterial({ color: 0xd0d6de, shininess: 230, specular: 0xffffff });
-        const silverDk = new THREE.MeshPhongMaterial({ color: 0x8b94a1, shininess: 170, specular: 0xffffff });
+        // 금속 재질: 스튜디오 반사 맵을 더해(AddOperation) 흰 그라데이션 빛반사가 면을 따라 흐르게
+        const ENV = studioEnvMap(), shinyAdd = (o, refl) => new THREE.MeshPhongMaterial(Object.assign({ envMap: ENV, combine: THREE.AddOperation, reflectivity: refl }, o));
+        const gold = addSheen(shinyAdd({ color: 0xe8a00a, shininess: 45, specular: 0xfff0b8 }, 0.5), { band: 0.62, rim: 0.32 });
+        const goldDeep = addSheen(shinyAdd({ color: 0xd2840a, shininess: 40, specular: 0xffdf90 }, 0.42), { band: 0.45, rim: 0.25, lo: 0.7, hi: 1.08 });
+        const silver = addSheen(shinyAdd({ color: 0x9aa2ad, shininess: 70, specular: 0xffffff }, 0.6), { band: 0.55, rim: 0.3, tint: [1, 1, 1], lo: 0.78, hi: 1.12, freq: 6.5 });
+        const silverDk = addSheen(shinyAdd({ color: 0x5f6875, shininess: 60, specular: 0xffffff }, 0.5), { band: 0.35, rim: 0.2, tint: [1, 1, 1], freq: 6.5 });
         const dark = new THREE.MeshLambertMaterial({ color: 0x13171e });
         const navy = new THREE.MeshPhongMaterial({ color: 0x23375a, shininess: 60, specular: 0x5a7aa8 });
         const navyDk = new THREE.MeshLambertMaterial({ color: 0x15233b });
-        const glassB = new THREE.MeshPhongMaterial({ color: 0x78c4f2, transparent: true, opacity: 0.66, shininess: 240, specular: 0xffffff, side: THREE.DoubleSide });
+        const glassB = new THREE.MeshPhongMaterial({ color: 0x78c4f2, transparent: true, opacity: 0.7, shininess: 240, specular: 0xffffff, side: THREE.DoubleSide, envMap: studioEnvMap(), combine: THREE.AddOperation, reflectivity: 0.35 });
         const hiMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false });
         const redLine = new THREE.MeshBasicMaterial({ color: 0xe0182a });
         const lampW = new THREE.MeshBasicMaterial({ color: 0xfff6d6 });
         const tailM = new THREE.MeshBasicMaterial({ color: 0xff3b4e });
         const amber = new THREE.MeshBasicMaterial({ color: 0xffa31a });
         const coreG = new THREE.MeshBasicMaterial({ color: 0xffb52e });
-        const redPt = new THREE.MeshPhongMaterial({ color: 0xd8142a, shininess: 140, specular: 0xff9aa4 }); // 빨간 포인트
+        const redPt = shinyAdd({ color: 0xc8102a, shininess: 200, specular: 0xffb0b8 }, 0.22); // 빨간 포인트
         const ringO = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
         const CORE_BASE = new THREE.Color(0xffa020), CORE_HOT = new THREE.Color(0xfff6dc);
         const sphereGeo = new THREE.SphereGeometry(1, 20, 14);
