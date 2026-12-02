@@ -6500,7 +6500,7 @@
       const engineOf = (id) => ((VEH_STATS[id] || {}).engine || 'JIU');
       // X 엔진 듀얼부스터: 부스터 사용 후 기를 모으다가 at초 시점에 minKmh 이상이면 한 번 더 터짐
       //   pow: 남은 부스터 최고속도 배율 · accel: 부스터 가속 배율 · kick: 터지는 순간 속도(+km/h) · extend: 부스터 지속 연장(초)
-      const CATCHUP_DELAY_MS = 4000; // 멀티 따라잡기 추가속도: 출발 후 이 시간이 지나야 적용
+      const CATCHUP_DELAY_MS = 4000; // 멀티 따라잡기 추가속도: 출발 후 · 뒤처진 후 각각 이 시간이 지나야 적용
       const DUAL_BOOST = { at: 1.5, minKmh: 250, pow: 1.05, accel: 1.3, kick: 14 / 3.8, extend: 0.45 };
       const vehStat = () => VEH_STATS[currentVehicle] || VEH_STATS.kart;
       // 미리보기 카메라 거리용 경계 상자: userData.noFit 이 붙은 하위 트리(숨은 이펙트)는 제외
@@ -9754,10 +9754,12 @@
         rankEl.innerHTML = '<div class="rk-head"><span class="lbl live"><i></i>LIVE RANK</span><span class="lbl rk-cnt"></span></div><div class="rk-list"></div>';
         const rankList = rankEl.querySelector('.rk-list'), rankCnt = rankEl.querySelector('.rk-cnt');
         // 멀티 따라잡기 보정: 1위를 제외하고 순위가 낮을수록 최고속도 +3%(2위) ~ +4.5%(꼴찌), 사이 순위는 균등 분배
-        let catchupTarget = 0;
+        let catchupTarget = 0, behindSince = 0; // behindSince: 1위가 아니게 된 시각 (다시 1위가 되면 0)
         const CATCHUP_MIN = 0.03, CATCHUP_MAX = 0.045;
+        // 실제 적용값: 뒤처진 지 4초가 지나야 적용 (레이스 시작 4초 조건은 물리 쪽에서 함께 확인)
+        const catchupNow = () => (catchupTarget > 0 && behindSince && performance.now() - behindSince >= CATCHUP_DELAY_MS ? catchupTarget : 0);
         function drawRank(active) {
-          if (!active) { catchupTarget = 0; rankEl.style.display = 'none'; return; }
+          if (!active) { catchupTarget = 0; behindSince = 0; rankEl.style.display = 'none'; return; }
           const done = new Map(results.map((r, i) => [r.id, { i, ms: r.ms }]));
           const rows = [{ id: myId, name: myName(), p: (race.currentLap - 1) + (kart.trackT || 0), me: true }];
           remotes.forEach((r, id) => rows.push({ id, name: r.name, p: r.p }));
@@ -9766,6 +9768,7 @@
           {
             const i = rows.findIndex((r) => r.me), n = rows.length;
             catchupTarget = (i <= 0 || n < 2 || done.has(myId) || race.finished) ? 0 : CATCHUP_MIN + (CATCHUP_MAX - CATCHUP_MIN) * (n > 2 ? (i - 1) / (n - 2) : 0);
+            if (catchupTarget > 0) { if (!behindSince) behindSince = performance.now(); } else behindSince = 0;
           }
           rows.forEach((r, i) => {
             seen.add(r.id);
@@ -9787,7 +9790,7 @@
             if (r.me && !tag) nm.insertAdjacentHTML('beforeend', '<span class="tag">ME</span>'); else if (!r.me && tag) tag.remove();
             // 내 줄: 따라잡기 추가속도 표시 (+3.0% ~ +4.5%)
             let cu = nm.querySelector('.cu');
-            if (r.me && catchupTarget > 0 && race.goTime && performance.now() - race.goTime >= CATCHUP_DELAY_MS) { if (!cu) { nm.insertAdjacentHTML('beforeend', '<span class="cu"></span>'); cu = nm.querySelector('.cu'); } cu.textContent = '+' + (catchupTarget * 100).toFixed(1) + '%'; }
+            if (r.me && catchupNow() > 0 && race.goTime && performance.now() - race.goTime >= CATCHUP_DELAY_MS) { if (!cu) { nm.insertAdjacentHTML('beforeend', '<span class="cu"></span>'); cu = nm.querySelector('.cu'); } cu.textContent = '+' + (catchupTarget * 100).toFixed(1) + '%'; }
             else if (cu) cu.remove();
             const prog = el.querySelector('.prog'), fin = el.querySelector('.fin');
             if (d) { prog.style.display = 'none'; fin.style.display = ''; fin.textContent = '🏁 ' + fmt(d.ms); }
@@ -10067,7 +10070,7 @@
 
         return {
           active() { return inRoom; },
-          catchup() { return inRoom ? catchupTarget : 0; },
+          catchup() { return inRoom ? catchupNow() : 0; },
           myColor() { return markOf(myId); },
           marks() {   // 미니맵용: 보이는 상대 라이더들의 위치/방향/색
             const out = [];
@@ -10991,7 +10994,8 @@
 
         // 부스터 + 끌기: 추가 속도 소폭
         const nitroDragBonus = (kart.nitroBoostTimer > 0 && kart.isDrifting && kart.isDragging) ? 1.04 : 1;
-        // 멀티 따라잡기 보정 (1위 제외 +3%~4.5%): 출발(GO) 4초 뒤부터 적용, 순위가 바뀌어도 속도가 튀지 않게 부드럽게 따라감
+        // 멀티 따라잡기 보정 (1위 제외 +3%~4.5%): 출발(GO) 4초 뒤 + 뒤처진 지 4초 뒤, 두 조건을 모두 만족해야 적용
+        //   순위가 바뀌어도 속도가 튀지 않게 부드럽게 따라감
         const cuReady = race.goTime && performance.now() - race.goTime >= CATCHUP_DELAY_MS;
         const cuTarget = inMpRace() && race.phase === 'racing' && !race.finished && cuReady ? mp.catchup() : 0;
         kart.catchup = (kart.catchup || 0) + (cuTarget - (kart.catchup || 0)) * Math.min(1, dt * 1.5);
@@ -12028,15 +12032,16 @@
       let frameRealDt = 0.016; // 상한 없는 실제 프레임 시간 (카운트다운용: 저사양에서도 실제 3.6초에 끝나도록)
 
       // --------------------------------------------------------------------------
-      // 멀티플레이 백미러: 경기 중 상대가 내 뒤 가까이(45 이내) 있으면 화면 위 가운데에 후방 화면 표시
+      // 멀티플레이 백미러: 경기 중 상대가 내 뒤 가까이(45 이내) 있으면 화면 위 가운데에 후방 화면 표시 (모든 그래픽 수준)
       //   렌더 타깃에 뒤쪽을 그린 뒤 좌우 반전(거울) 사각형으로 #rearMirror 테두리 안쪽에 그림
       // --------------------------------------------------------------------------
       const rearMirror = (() => {
         const el = document.getElementById('rearMirror');
-        let rt = null, cam = null, oScene = null, oCam = null, failed = false, holdT = 0, last = 0, on = false, lowRt = null;
+        let rt = null, cam = null, oScene = null, oCam = null, failed = false, holdT = 0, last = 0, on = false, lowRt = null, lastRt = 0;
         const NEAR = 45, HOLD = 0.7, sizeV = new THREE.Vector2();
+        // 해상도: 중·고 560 / 저 320 / 최저 240 (최저는 후방 장면을 초당 15번만 새로 그려 부담을 줄임)
         function init(low) {
-          const RW = low ? 320 : 560, RH = Math.round(RW / 3.2);
+          const RW = low === 2 ? 240 : low ? 320 : 560, RH = Math.round(RW / 3.2);
           if (rt) rt.dispose();
           rt = new THREE.WebGLRenderTarget(RW, RH); lowRt = low;
           if (!cam) {
@@ -12057,18 +12062,23 @@
           if (failed) return;
           try {
             const now = performance.now(), dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
-            holdT = !gfxUltra() && someoneBehind() ? HOLD : Math.max(0, holdT - dt); // 최저: 백미러 끔 (장면을 한 번 더 그려야 해서)
+            holdT = someoneBehind() ? HOLD : Math.max(0, holdT - dt);
             const vis = holdT > 0 && race.phase === 'racing';
             if (vis !== on) { on = vis; el.classList.toggle('on', vis); }
             if (!vis) return;
-            const low = !!gameSettings.low;
-            if (!rt || lowRt !== low) init(low);
-            const fx = Math.cos(kart.heading), fz = -Math.sin(kart.heading), y = kart.y + (kart.hopY || 0);
-            cam.position.set(kart.x - fx * 2.7, y + 1.75, kart.z - fz * 2.7);
-            cam.lookAt(kart.x - fx * 30, y + 0.9, kart.z - fz * 30);
-            const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; // 그림자는 본 화면 것을 재사용
-            renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null);
-            renderer.shadowMap.autoUpdate = au;
+            const low = gfxUltra() ? 2 : gameSettings.low ? 1 : 0;
+            const fresh = !rt || lowRt !== low;
+            if (fresh) init(low);
+            // 후방 장면은 렌더 타깃에 그려 두고, 본 화면 위에는 매 프레임 그 텍스처를 덮어 그림 (최저: 1/15초마다만 갱신)
+            if (fresh || low !== 2 || now - lastRt >= 66) {
+              lastRt = now;
+              const fx = Math.cos(kart.heading), fz = -Math.sin(kart.heading), y = kart.y + (kart.hopY || 0);
+              cam.position.set(kart.x - fx * 2.7, y + 1.75, kart.z - fz * 2.7);
+              cam.lookAt(kart.x - fx * 30, y + 0.9, kart.z - fz * 30);
+              const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; // 그림자는 본 화면 것을 재사용
+              renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null);
+              renderer.shadowMap.autoUpdate = au;
+            }
             const r = el.getBoundingClientRect(), cr = renderer.domElement.getBoundingClientRect(), B = 3; // 테두리 두께만큼 안쪽에
             renderer.getSize(sizeV);
             const x = r.left - cr.left + B, w = r.width - B * 2, h = r.height - B * 2, yb = cr.height - (r.bottom - cr.top) + B;
@@ -12139,7 +12149,7 @@
       bind('sfx', 'setSfx', 'setSfxVal', (v) => K.audio.setSfxVolume(v), () => { try { K.audio.playBoosterReady(); } catch (_) {} });
       bind('ui', 'setUi', 'setUiVal', (v) => document.documentElement.style.setProperty('--ui-scale', String(v)));
       const gfxSeg = document.getElementById('setGfx'), gfxDesc = document.getElementById('setGfxDesc');
-      const GFX_DESC = { '-1': '학교 태블릿 같은 보급형 기기용: 해상도를 크게 낮추고 조명·바다를 단순하게, 나무·소품·연기를 더 줄이고 화면 바람 효과와 백미러를 꺼요', 0: '그림자·구름·바닥 자갈을 없애고 먼 나무·소품과 연기를 줄이고 해상도를 낮춰 낮은 사양에서도 부드럽게 달려요 (계단 현상 보정 끄기는 다시 시작하면 적용돼요)', 1: '기본 그래픽이에요', 2: '흔들리는 나뭇잎·떨어지는 잎·풀·도로 광택·선명한 그림자 (고사양 기기 권장)' };
+      const GFX_DESC = { '-1': '학교 태블릿 같은 보급형 기기용: 해상도를 크게 낮추고 조명·바다를 단순하게, 나무·소품·연기를 더 줄이고 화면 바람 효과를 끄고 백미러는 가볍게(저해상도) 그려요', 0: '그림자·구름·바닥 자갈을 없애고 먼 나무·소품과 연기를 줄이고 해상도를 낮춰 낮은 사양에서도 부드럽게 달려요 (계단 현상 보정 끄기는 다시 시작하면 적용돼요)', 1: '기본 그래픽이에요', 2: '흔들리는 나뭇잎·떨어지는 잎·풀·도로 광택·선명한 그림자 (고사양 기기 권장)' };
       const paintGfx = () => { const g = [-1, 0, 2].includes(K.gameSettings.gfx) ? K.gameSettings.gfx : 1; [...gfxSeg.children].forEach((b) => { const on = +b.dataset.g === g; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); gfxDesc.textContent = GFX_DESC[g]; };
       paintGfx();
       gfxSeg.addEventListener('click', (e) => { const b = e.target.closest('button[data-g]'); if (!b) return; K.gameSettings.gfx = +b.dataset.g; K.gameSettings.low = K.gameSettings.gfx <= 0 ? 1 : 0; paintGfx(); K.saveSettings(); try { K.applyLowSpec(); } catch (_) {} });
