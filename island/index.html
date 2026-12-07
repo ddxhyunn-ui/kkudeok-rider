@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>꾸덕 아일랜드 - 나만의 섬 만들기</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet" />
+<style>
+  :root { --cream:#fff8e7; --brown:#6b4a2b; --leaf:#5fbf6a; --leaf-d:#3e9a4c; --sky:#7fd3f0; --pink:#ff9fb1; }
+  * { box-sizing:border-box; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; width:100vw; height:100vh; overflow:hidden; background:#bfe6ff; font-family:'Jua',sans-serif; color:var(--brown); }
+  canvas { display:block; position:fixed; inset:0; touch-action:none; }
+  .panel { background:var(--cream); border-radius:22px; box-shadow:0 4px 0 #e4d3ad, 0 8px 20px rgba(0,0,0,.15); }
+  #hud-left { position:fixed; top:12px; left:12px; padding:8px 16px; z-index:5; }
+  #hud-left .t { font-size:13px; opacity:.7; }
+  #hud-left .c { font-size:24px; line-height:1.1; }
+  #hud-right { position:fixed; top:12px; right:12px; display:flex; gap:8px; z-index:5; }
+  #bells { padding:10px 16px; font-size:18px; }
+  .roundbtn { width:44px; height:44px; border:none; font:inherit; font-size:20px; cursor:pointer; color:var(--brown); }
+  #actions { position:fixed; right:16px; bottom:22px; display:flex; flex-direction:column; gap:12px; z-index:5; align-items:flex-end; }
+  .bigbtn { border:none; font:inherit; cursor:pointer; color:#fff; border-radius:999px; width:74px; height:74px; font-size:15px; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.1; }
+  .bigbtn span { font-size:26px; }
+  .btn-build { background:#f4a340; box-shadow:0 5px 0 #c97d22; }
+  .btn-act { background:var(--leaf); box-shadow:0 5px 0 var(--leaf-d); }
+  .bigbtn:active, .tool:active, .item:active { transform:translateY(3px); box-shadow:none; }
+  #buildbar { position:fixed; left:50%; transform:translateX(-50%); top:78px; z-index:6; display:none; max-width:calc(100vw - 20px); padding:8px; }
+  #items { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; padding:2px; }
+  #items::-webkit-scrollbar { display:none; }
+  .item { flex:0 0 auto; width:62px; height:68px; border-radius:16px; border:3px solid transparent; background:#fff; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; font:inherit; color:var(--brown); font-size:12px; box-shadow:0 3px 0 #e9dcc0; }
+  .item b { font-size:26px; font-weight:normal; line-height:1.1; }
+  .item.sel { border-color:#f4a340; background:#fff1d6; }
+  #tools { position:fixed; right:16px; bottom:22px; z-index:6; display:none; flex-direction:column; gap:10px; align-items:flex-end; }
+  .tool { border:none; font:inherit; font-size:16px; cursor:pointer; padding:12px 18px; border-radius:999px; background:var(--cream); color:var(--brown); box-shadow:0 4px 0 #e4d3ad; min-width:110px; }
+  .tool.place { background:var(--leaf); color:#fff; box-shadow:0 4px 0 var(--leaf-d); font-size:19px; padding:16px 22px; }
+  .tool.on { background:#ff7b7b; color:#fff; box-shadow:0 4px 0 #d45454; }
+  #joy { position:fixed; left:22px; bottom:26px; width:130px; height:130px; border-radius:50%; background:rgba(255,248,231,.45); border:3px solid rgba(255,255,255,.7); z-index:5; display:none; touch-action:none; }
+  #knob { position:absolute; left:50%; top:50%; width:58px; height:58px; margin:-29px 0 0 -29px; border-radius:50%; background:var(--cream); box-shadow:0 3px 0 #e4d3ad; }
+  #hint { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); font-size:13px; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.5); z-index:4; white-space:nowrap; }
+  #toast { position:fixed; left:50%; top:18%; transform:translate(-50%,-10px); padding:12px 22px; font-size:18px; opacity:0; transition:all .25s; z-index:9; pointer-events:none; text-align:center; }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+  #title { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; flex-direction:column; background:linear-gradient(#8fdcf5,#c9f0ff 60%,#f8e7b7); }
+  #title h1 { font-size:58px; margin:0; color:#fff; text-shadow:0 4px 0 #4bb0d6, 0 8px 18px rgba(0,0,0,.15); letter-spacing:2px; }
+  #title p { margin:8px 0 26px; font-size:18px; color:#3d7f99; }
+  #title button { border:none; font:inherit; font-size:24px; padding:16px 44px; border-radius:999px; background:var(--leaf); color:#fff; box-shadow:0 6px 0 var(--leaf-d); cursor:pointer; }
+  #title .leafs { font-size:40px; margin-bottom:6px; }
+  #modeTag { position:fixed; left:50%; top:16px; transform:translateX(-50%); padding:8px 18px; z-index:6; display:none; font-size:17px; }
+  @media (max-width:600px){ #hint{display:none} #modeTag{display:none !important} #title h1{font-size:44px} #buildbar{top:74px} }
+</style>
+</head>
+<body>
+<div id="title">
+  <div class="leafs">🍃🏝️🍑</div>
+  <h1>꾸덕 아일랜드</h1>
+  <p>자유롭게 돌아다니고, 나만의 섬을 지어보자!</p>
+  <button id="startBtn">섬으로 출발 ✈️</button>
+</div>
+
+<div id="hud-left" class="panel"><div class="t" id="dateTxt">12월 7일 (월)</div><div class="c" id="clockTxt">오후 1:00</div></div>
+<div id="hud-right"><div id="bells" class="panel">🔔 <span id="bellTxt">0</span></div><button id="resetBtn" class="panel roundbtn" title="섬 초기화">🔄</button></div>
+<div id="modeTag" class="panel">🔨 건축 모드</div>
+
+<div id="buildbar" class="panel"><div id="items"></div></div>
+<div id="tools">
+  <button class="tool" id="rotBtn">↻ 회전 (R)</button>
+  <button class="tool" id="delBtn">🗑 철거 (X)</button>
+  <button class="tool" id="doneBtn">✕ 닫기 (B)</button>
+  <button class="tool place" id="placeBtn">✔ 놓기</button>
+</div>
+<div id="actions">
+  <button class="bigbtn btn-act" id="actBtn"><span>✋</span>흔들기</button>
+  <button class="bigbtn btn-build" id="buildBtn"><span>🔨</span>건축</button>
+</div>
+<div id="joy"><div id="knob"></div></div>
+<div id="hint">WASD 이동 · Shift 달리기 · F 나무 흔들기 · B 건축 · 휠 줌</div>
+<div id="toast" class="panel"></div>
+
+<script>
+(() => {
+'use strict';
+// ───────── 기본 설정 ─────────
+const TILE = 2, N = 34, HALF = N / 2;
+const SAVE_KEY = 'kkudeok-island-v1';
+const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const rng = mulberry32(20261207);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#bfe6ff');
+scene.fog = new THREE.Fog('#bfe6ff', 45, 110);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 300);
+
+const hemi = new THREE.HemisphereLight('#ffffff', '#7fae5a', 0.75);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff4dd', 0.85);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+const sc = sun.shadow.camera; sc.left = -26; sc.right = 26; sc.top = 26; sc.bottom = -26; sc.near = 1; sc.far = 90;
+sun.shadow.bias = -0.0008;
+scene.add(sun, sun.target);
+
+// ───────── 섬 지형 ─────────
+// 0: 바다, 1: 모래사장, 2: 잔디
+const land = [];
+for (let i = 0; i < N; i++) { land[i] = []; for (let j = 0; j < N; j++) {
+  const dx = i - HALF + .5, dz = j - HALF + .5, a = Math.atan2(dz, dx), r = Math.hypot(dx, dz);
+  const R = 14 + 1.5 * Math.sin(a * 3 + 1) + 0.9 * Math.sin(a * 5 + 2) + 0.5 * Math.sin(a * 9);
+  land[i][j] = r < R - 2.2 ? 2 : r < R ? 1 : 0;
+}}
+const inB = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
+const landAt = (i, j) => inB(i, j) ? land[i][j] : 0;
+const groundY = (i, j) => { const l = landAt(i, j); return l === 2 ? 0 : l === 1 ? -0.25 : -0.55; };
+const tileX = (i) => (i - HALF + .5) * TILE;
+const toTile = (x) => Math.floor(x / TILE + HALF);
+
+(() => {
+  let count = 0; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (land[i][j]) count++;
+  const geo = new THREE.BoxGeometry(TILE, 1.4, TILE);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color:'#ffffff' }), count);
+  mesh.receiveShadow = true;
+  const m = new THREE.Matrix4(), c = new THREE.Color(); let k = 0;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const l = land[i][j]; if (!l) continue;
+    m.makeTranslation(tileX(i), groundY(i, j) - 0.7, tileX(j));
+    mesh.setMatrixAt(k, m);
+    const chk = (i + j) % 2;
+    if (l === 2) c.set(chk ? '#8ed46a' : '#84cb61'); else c.set(chk ? '#f6e4b2' : '#f0dca5');
+    c.offsetHSL(0, 0, (rng() - .5) * 0.03);
+    mesh.setColorAt(k, c); k++;
+  }
+  scene.add(mesh);
+})();
+
+// 바다 (출렁이는 물결)
+const waterGeo = new THREE.PlaneGeometry(200, 200, 70, 70);
+const water = new THREE.Mesh(waterGeo, new THREE.MeshLambertMaterial({ color:'#5fcde8', transparent:true, opacity:.92 }));
+water.rotation.x = -Math.PI / 2; water.position.y = -0.55; water.receiveShadow = true;
+scene.add(water);
+const wPos = waterGeo.attributes.position;
+
+// 건축 모드 격자
+const grid = new THREE.GridHelper(N * TILE, N, '#ffffff', '#ffffff');
+grid.material.transparent = true; grid.material.opacity = 0.28; grid.position.y = 0.02; grid.visible = false;
+scene.add(grid);
+
+// ───────── 모델 도우미 ─────────
+const matCache = {};
+const mat = (c, o = {}) => { const k = c + JSON.stringify(o); return matCache[k] || (matCache[k] = new THREE.MeshLambertMaterial(Object.assign({ color:c, flatShading:true }, o))); };
+function part(geo, color, x = 0, y = 0, z = 0, parent) { const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color) : color); m.position.set(x, y, z); if (parent) parent.add(m); return m; }
+const box = (w, h, d, c, x, y, z, p) => part(new THREE.BoxGeometry(w, h, d), c, x, y, z, p);
+const cyl = (rt, rb, h, c, x, y, z, p, s = 8) => part(new THREE.CylinderGeometry(rt, rb, h, s), c, x, y, z, p);
+const ball = (r, c, x, y, z, p, d = 1) => part(new THREE.IcosahedronGeometry(r, d), c, x, y, z, p);
+
+const glowTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,230,150,1)'); gr.addColorStop(1, 'rgba(255,200,100,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
+const glowSprite = (s) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTex, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true })); sp.scale.set(s, s, 1); sp.userData.glow = true; return sp; };
+
+const FRUIT_COLOR = '#ffa3a3';
+function makeTree() {
+  const g = new THREE.Group();
+  cyl(.22, .32, 1.6, '#9a6b42', 0, .8, 0, g, 7);
+  const top = new THREE.Group(); top.position.y = 1.5; g.add(top);
+  ball(1.05, '#4fae57', 0, .7, 0, top); ball(.8, '#5dbd62', .45, 1.25, .2, top); ball(.75, '#57b45d', -.45, 1.15, -.15, top); ball(.6, '#66c56a', 0, 1.7, 0, top);
+  const fruit = new THREE.Group(); top.add(fruit);
+  [[.7, .5, .6], [-.6, .7, .55], [.1, .4, -.95]].forEach(p => ball(.2, FRUIT_COLOR, p[0], p[1], p[2], fruit, 1));
+  g.userData.top = top; g.userData.fruit = fruit;
+  return g;
+}
+function makeFlower(color) { return () => {
+  const g = new THREE.Group();
+  [[0, 0], [.35, .25], [-.3, .3], [.15, -.35], [-.35, -.2]].forEach(([x, z], i) => {
+    cyl(.03, .03, .45, '#3f9a45', x, .22, z, g, 4);
+    const h = new THREE.Group(); h.position.set(x, .48, z); g.add(h);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; ball(.09, color, Math.cos(a) * .1, 0, Math.sin(a) * .1, h, 0); }
+    ball(.07, '#ffd23f', 0, .02, 0, h, 0);
+    h.rotation.x = (i % 2 ? .2 : -.15);
+  });
+  return g;
+}; }
+function makeRock() { const g = new THREE.Group(); const r = ball(.6, '#a9a9a2', 0, .35, 0, g, 0); r.scale.set(1.2, .8, 1); ball(.35, '#b8b8b1', .55, .2, .3, g, 0); return g; }
+function makeFence() { const g = new THREE.Group(); [-.85, 0, .85].forEach(x => box(.16, 1, .16, '#c8935c', x, .5, 0, g)); box(1.9, .12, .08, '#d9a46b', 0, .7, 0, g); box(1.9, .12, .08, '#d9a46b', 0, .35, 0, g); return g; }
+function makePath() { const g = new THREE.Group(); box(1.9, .06, 1.9, '#e3d1a8', 0, .03, 0, g);
+  [[-.45, -.45], [.45, -.45], [-.45, .45], [.45, .45]].forEach(([x, z]) => box(.8, .08, .8, '#cdbb92', x, .05, z, g)); return g; }
+function makeBench() { const g = new THREE.Group(); box(1.6, .1, .5, '#c98a4b', 0, .5, 0, g); box(1.6, .45, .08, '#c98a4b', 0, .85, -.24, g);
+  [[-.7, .2], [.7, .2], [-.7, -.2], [.7, -.2]].forEach(([x, z]) => box(.1, .5, .1, '#5b5b5b', x, .25, z, g)); return g; }
+function makeLamp() { const g = new THREE.Group(); cyl(.07, .1, 2.2, '#4b4f5a', 0, 1.1, 0, g, 6); cyl(.25, .3, .12, '#4b4f5a', 0, .06, 0, g, 8);
+  const l = box(.42, .5, .42, new THREE.MeshLambertMaterial({ color:'#fff4c4', emissive:'#ffcf66', emissiveIntensity:.2 }), 0, 2.4, 0, g);
+  part(new THREE.ConeGeometry(.38, .28, 4), '#4b4f5a', 0, 2.78, 0, g).rotation.y = Math.PI / 4;
+  const s = glowSprite(3.4); s.position.y = 2.4; g.add(s); g.userData.lampMat = l.material; g.userData.glowS = s; return g; }
+function makeHouse() { const g = new THREE.Group();
+  box(3.2, 2.2, 3, '#fff1d0', 0, 1.1, 0, g);
+  const roof = part(new THREE.ConeGeometry(2.75, 1.6, 4), '#e8635a', 0, 3, 0, g); roof.rotation.y = Math.PI / 4; roof.scale.set(1.05, 1, 1);
+  box(.8, 1.3, .1, '#9a6b42', 0, .65, 1.52, g); ball(.06, '#ffd23f', .25, .65, 1.6, g, 0);
+  [-1.05, 1.05].forEach(x => { box(.6, .6, .08, '#9fe0ff', x, 1.3, 1.52, g); box(.7, .08, .1, '#ffffff', x, .98, 1.55, g); });
+  box(.4, .9, .4, '#b55a48', .9, 3.3, -.6, g);
+  box(1.4, .06, .8, '#e3d1a8', 0, .03, 2, g); return g; }
+function makeTent() { const g = new THREE.Group(); const t = part(new THREE.ConeGeometry(1.4, 1.9, 4), '#ff9f43', 0, .95, 0, g); t.rotation.y = Math.PI / 4;
+  const d = part(new THREE.ConeGeometry(.5, 1.1, 3), '#6b3f1f', 0, .55, .62, g); d.rotation.y = Math.PI; cyl(.04, .04, .5, '#9a6b42', 0, 2.05, 0, g, 4); return g; }
+function makeMailbox() { const g = new THREE.Group(); box(.14, 1, .14, '#9a6b42', 0, .5, 0, g); box(.55, .4, .7, '#e8635a', 0, 1.15, 0, g);
+  cyl(.275, .275, .7, '#e8635a', 0, 1.35, 0, g, 10).rotation.x = Math.PI / 2; box(.06, .3, .14, '#ffd23f', .3, 1.45, -.2, g); return g; }
+function makeCampfire() { const g = new THREE.Group();
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ball(.16, '#9d9d95', Math.cos(a) * .6, .1, Math.sin(a) * .6, g, 0); }
+  [0, 1.2, 2.4].forEach(a => { const l = cyl(.08, .08, .9, '#7a4f2a', 0, .15, 0, g, 6); l.rotation.set(Math.PI / 2, a, 0); l.rotation.order = 'YXZ'; });
+  const fl = new THREE.Group(); fl.position.y = .2; g.add(fl);
+  part(new THREE.ConeGeometry(.28, .7, 6), new THREE.MeshBasicMaterial({ color:'#ff8a2a' }), 0, .35, 0, fl);
+  part(new THREE.ConeGeometry(.16, .45, 6), new THREE.MeshBasicMaterial({ color:'#ffe066' }), 0, .25, 0, fl);
+  const s = glowSprite(3); s.position.y = .5; g.add(s); g.userData.flame = fl; return g; }
+function makeTable() { const g = new THREE.Group(); cyl(.6, .6, .08, '#f3f3f3', 0, .8, 0, g, 12); cyl(.05, .05, .8, '#888', 0, .4, 0, g, 6);
+  cyl(.04, .04, 1.6, '#888', 0, 1.6, 0, g, 6); const u = part(new THREE.ConeGeometry(1.1, .5, 8), '#57c4e5', 0, 2.3, 0, g); return g; }
+
+const DEFS = {
+  tree:     { name:'나무',   icon:'🌳', make:makeTree, block:true },
+  flowerR:  { name:'빨간꽃', icon:'🌹', make:makeFlower('#ff5c6c'), block:false },
+  flowerY:  { name:'노란꽃', icon:'🌼', make:makeFlower('#ffd23f'), block:false },
+  flowerW:  { name:'하얀꽃', icon:'🤍', make:makeFlower('#ffffff'), block:false },
+  path:     { name:'돌길',   icon:'🟫', make:makePath, block:false, sand:true },
+  fence:    { name:'울타리', icon:'🪵', make:makeFence, block:true, sand:true },
+  rock:     { name:'바위',   icon:'🪨', make:makeRock, block:true, sand:true },
+  bench:    { name:'벤치',   icon:'🪑', make:makeBench, block:true, sand:true },
+  lamp:     { name:'가로등', icon:'🏮', make:makeLamp, block:true, sand:true },
+  table:    { name:'파라솔', icon:'⛱️', make:makeTable, block:true, sand:true },
+  campfire: { name:'모닥불', icon:'🔥', make:makeCampfire, block:true, sand:true },
+  mailbox:  { name:'우체통', icon:'📮', make:makeMailbox, block:true },
+  tent:     { name:'텐트',   icon:'⛺', make:makeTent, block:true, sand:true },
+  house:    { name:'집',     icon:'🏠', make:makeHouse, block:true, size:2 },
+};
+const ORDER = Object.keys(DEFS);
+
+// ───────── 오브젝트 관리 ─────────
+let objects = [];
+const occ = new Map();
+const key = (i, j) => i + ',' + j;
+const sizeOf = (t) => DEFS[t].size || 1;
+function footprint(t, i, j) { const s = sizeOf(t), out = []; for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) out.push([i + a, j + b]); return out; }
+function objCenter(t, i, j) { const s = sizeOf(t); return [tileX(i) + (s - 1) * TILE / 2, tileX(j) + (s - 1) * TILE / 2]; }
+
+function canPlace(t, i, j) {
+  const d = DEFS[t];
+  for (const [a, b] of footprint(t, i, j)) {
+    const l = landAt(a, b);
+    if (l === 0 || (l === 1 && !d.sand)) return false;
+    if (occ.has(key(a, b))) return false;
+    if (d.block && playerTiles().has(key(a, b))) return false;
+  }
+  if (sizeOf(t) > 1) { const y0 = groundY(i, j); if (footprint(t, i, j).some(([a, b]) => groundY(a, b) !== y0)) return false; }
+  return true;
+}
+function addObject(t, i, j, r = 0) {
+  const g = DEFS[t].make();
+  g.traverse(o => { if (o.isMesh) { o.castShadow = t !== 'path'; o.receiveShadow = true; } });
+  const [x, z] = objCenter(t, i, j);
+  g.position.set(x, groundY(i, j), z); g.rotation.y = r * Math.PI / 2;
+  scene.add(g);
+  const o = { t, i, j, r, mesh:g, shake:0, fruitReady:true, regrowAt:0 };
+  objects.push(o);
+  footprint(t, i, j).forEach(([a, b]) => occ.set(key(a, b), o));
+  return o;
+}
+function removeObject(o) {
+  scene.remove(o.mesh);
+  footprint(o.t, o.i, o.j).forEach(([a, b]) => occ.delete(key(a, b)));
+  objects = objects.filter(x => x !== o);
+}
+
+// ───────── 플레이어 (동글동글 주민) ─────────
+const player = new THREE.Group();
+const body = new THREE.Group(); player.add(body);
+const SKIN = '#ffd9b8';
+const head = ball(.62, SKIN, 0, 1.55, 0, body, 2);
+const hair = ball(.66, '#7a4a2a', 0, 1.68, -.06, body, 2); hair.scale.set(1, .8, 1);
+const bang = box(.9, .22, .3, '#7a4a2a', 0, 1.95, .42, body); bang.rotation.x = .35;
+[-.22, .22].forEach(x => { ball(.08, '#2b2320', x, 1.55, .56, body, 1); const bl = ball(.09, '#ff9fb1', x * 1.6, 1.4, .5, body, 1); bl.scale.set(1, .6, .4); });
+const shirt = cyl(.33, .42, .62, '#ff8fa3', 0, .82, 0, body, 10);
+box(.5, .12, .3, '#ffffff', 0, 1.08, .2, body);
+const legs = [], arms = [];
+[-.15, .15].forEach(x => { const p = new THREE.Group(); p.position.set(x, .52, 0); body.add(p); cyl(.09, .08, .42, '#5a7bd6', 0, -.21, 0, p, 6); ball(.11, '#6b4a2b', 0, -.44, .04, p, 0); legs.push(p); });
+[-.42, .42].forEach(x => { const p = new THREE.Group(); p.position.set(x, 1.05, 0); body.add(p); cyl(.07, .07, .4, '#ff8fa3', 0, -.18, 0, p, 6); ball(.08, SKIN, 0, -.4, 0, p, 0); p.rotation.z = x > 0 ? .25 : -.25; arms.push(p); });
+player.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+scene.add(player);
+const P = { x:0, z:2, face:0, y:0, phase:0, moving:false };
+const PR = 0.42;
+function playerTiles() { const s = new Set(); [[-PR, -PR], [PR, -PR], [-PR, PR], [PR, PR]].forEach(([dx, dz]) => s.add(key(toTile(P.x + dx), toTile(P.z + dz)))); return s; }
+function blockedAt(x, z) {
+  for (const [dx, dz] of [[-PR, -PR], [PR, -PR], [-PR, PR], [PR, PR]]) {
+    const i = toTile(x + dx), j = toTile(z + dz);
+    if (landAt(i, j) === 0) return true;
+    const o = occ.get(key(i, j)); if (o && DEFS[o.t].block) return true;
+  }
+  return false;
+}
+
+// ───────── 열매 ─────────
+let drops = [];
+function dropFruit(tree) {
+  const [cx, cz] = objCenter(tree.t, tree.i, tree.j);
+  for (let k = 0; k < 3; k++) {
+    let x, z, tries = 0;
+    do { const a = Math.random() * Math.PI * 2, d = 1.4 + Math.random() * .7; x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; tries++; }
+    while (tries < 12 && (landAt(toTile(x), toTile(z)) === 0 || (occ.get(key(toTile(x), toTile(z))) || {}).t && DEFS[occ.get(key(toTile(x), toTile(z))).t].block));
+    const m = ball(.22, FRUIT_COLOR, x, 3, z, scene, 1); m.castShadow = true;
+    drops.push({ m, x, z, vy:0, y:3.2, ground:groundY(toTile(x), toTile(z)) + .22, delay:k * .12, born:performance.now() });
+  }
+}
+
+// ───────── 저장 / 불러오기 ─────────
+let bells = 0, saveTimer = 0;
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v:1, bells, p:[P.x, P.z], o:objects.map(o => [o.t, o.i, o.j, o.r]) })); } catch (e) {} }
+const queueSave = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); };
+function seedIsland() {
+  const r2 = mulberry32(7);
+  for (let n = 0; n < 400; n++) {
+    const i = Math.floor(r2() * N), j = Math.floor(r2() * N), v = r2();
+    if (Math.abs(i - HALF) < 3 && Math.abs(j - HALF) < 3) continue; // 시작 지점 비우기
+    const t = v < .45 ? 'tree' : v < .55 ? 'rock' : v < .7 ? 'flowerR' : v < .85 ? 'flowerY' : 'flowerW';
+    if (canPlace(t, i, j) && (t !== 'tree' || objects.filter(o => o.t === 'tree').length < 34)) addObject(t, i, j, Math.floor(r2() * 4));
+  }
+  addObject('house', HALF - 2, HALF - 4, 0);
+  addObject('mailbox', HALF + 1, HALF - 3, 0);
+  addObject('campfire', HALF + 2, HALF + 1, 0);
+}
+function load() {
+  let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
+  if (!d || !Array.isArray(d.o)) { seedIsland(); return; }
+  bells = d.bells | 0;
+  if (Array.isArray(d.p)) { P.x = +d.p[0] || 0; P.z = +d.p[1] || 0; }
+  d.o.forEach(([t, i, j, r]) => { if (DEFS[t] && inB(i, j) && footprint(t, i, j).every(([a, b]) => !occ.has(key(a, b)))) addObject(t, i, j, r | 0); });
+  if (blockedAt(P.x, P.z)) { P.x = 0; P.z = 2; }
+}
+
+// ───────── 소리 ─────────
+let actx = null;
+function beep(f1, f2, dur = .12, type = 'sine', vol = .15) {
+  if (!actx) return; const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = { place:() => { beep(500, 900, .1); setTimeout(() => beep(700, 1100, .1), 70); }, del:() => beep(300, 120, .15, 'triangle'),
+  pick:() => { beep(880, 1320, .08); setTimeout(() => beep(1320, 1760, .12), 80); }, shake:() => beep(180, 90, .2, 'triangle', .1), no:() => beep(200, 160, .12, 'square', .05) };
+
+// ───────── UI ─────────
+const $ = (id) => document.getElementById(id);
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
+const updateBells = () => $('bellTxt').textContent = bells.toLocaleString();
+
+let build = false, sel = 'fence', rot = 0, demolish = false;
+let ghost = null;
+const ghostMat = new THREE.MeshBasicMaterial({ color:'#6fe08a', transparent:true, opacity:.5, depthWrite:false });
+const marker = new THREE.Mesh(new THREE.PlaneGeometry(TILE * .96, TILE * .96), new THREE.MeshBasicMaterial({ color:'#ffffff', transparent:true, opacity:.45, depthWrite:false }));
+marker.rotation.x = -Math.PI / 2; marker.visible = false; scene.add(marker);
+
+ORDER.forEach(t => { const b = document.createElement('button'); b.className = 'item'; b.dataset.t = t; b.innerHTML = `<b>${DEFS[t].icon}</b>${DEFS[t].name}`;
+  b.onclick = () => { selectItem(t); }; $('items').appendChild(b); });
+function selectItem(t) { sel = t; demolish = false; refreshBuildUI(); makeGhost(); }
+function refreshBuildUI() {
+  document.querySelectorAll('.item').forEach(b => b.classList.toggle('sel', !demolish && b.dataset.t === sel));
+  $('delBtn').classList.toggle('on', demolish);
+  $('placeBtn').textContent = demolish ? '🗑 철거하기' : '✔ 놓기';
+  $('modeTag').textContent = demolish ? '🗑 철거 모드' : '🔨 건축 모드 · ' + DEFS[sel].name;
+}
+function makeGhost() {
+  if (ghost) scene.remove(ghost); ghost = null;
+  if (!build || demolish) return;
+  ghost = DEFS[sel].make();
+  ghost.traverse(o => { if (o.isSprite) o.visible = false; else if (o.isMesh) o.material = ghostMat; });
+  scene.add(ghost);
+}
+function setBuild(on) {
+  build = on; demolish = false; grid.visible = on; marker.visible = on;
+  $('buildbar').style.display = on ? 'block' : 'none'; $('tools').style.display = on ? 'flex' : 'none';
+  $('actions').style.display = on ? 'none' : 'flex'; $('modeTag').style.display = on ? 'block' : 'none';
+  refreshBuildUI(); makeGhost();
+}
+$('buildBtn').onclick = () => setBuild(true);
+$('doneBtn').onclick = () => setBuild(false);
+$('rotBtn').onclick = () => { rot = (rot + 1) % 4; };
+$('delBtn').onclick = () => { demolish = !demolish; refreshBuildUI(); makeGhost(); };
+$('placeBtn').onclick = () => doBuildAt(cursor.i, cursor.j);
+$('actBtn').onclick = () => shakeTree();
+$('resetBtn').onclick = () => {
+  if (!confirm('섬을 처음 상태로 되돌릴까요? 지은 것들이 모두 사라져요.')) return;
+  [...objects].forEach(removeObject); drops.forEach(d => scene.remove(d.m)); drops = [];
+  bells = 0; P.x = 0; P.z = 2; seedIsland(); updateBells(); save(); toast('🏝️ 섬이 새로 단장됐어요!');
+};
+
+// ───────── 건축 커서 ─────────
+const cursor = { i:0, j:0 };
+let hoverTile = null;
+function frontTile() {
+  const s = sizeOf(sel), d = s > 1 && !demolish ? TILE * 1.9 : TILE * 1.05;
+  const fx = P.x + Math.sin(P.face) * d, fz = P.z + Math.cos(P.face) * d;
+  return s > 1 && !demolish ? { i:toTile(fx - TILE / 2), j:toTile(fz - TILE / 2) } : { i:toTile(fx), j:toTile(fz) };
+}
+function doBuildAt(i, j) {
+  if (demolish) {
+    const o = occ.get(key(i, j));
+    if (!o) { sfx.no(); return; }
+    removeObject(o); sfx.del(); toast(`${DEFS[o.t].icon} ${DEFS[o.t].name}을(를) 치웠어요`); queueSave(); return;
+  }
+  if (!canPlace(sel, i, j)) { sfx.no(); toast('여기엔 놓을 수 없어요 😥'); return; }
+  const o = addObject(sel, i, j, rot); o.mesh.scale.setScalar(.01); o.pop = 0;
+  sfx.place(); queueSave();
+}
+
+// ───────── 입력 ─────────
+const keys = {};
+addEventListener('keydown', (e) => {
+  if (e.repeat && ['KeyB', 'KeyR', 'KeyX', 'KeyF', 'Space', 'Enter'].includes(e.code)) return;
+  keys[e.code] = true;
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) hoverTile = null;
+  if (e.code === 'KeyB') setBuild(!build);
+  if (e.code === 'Escape' && build) setBuild(false);
+  if (build) {
+    if (e.code === 'KeyR') rot = (rot + 1) % 4;
+    if (e.code === 'KeyX') { demolish = !demolish; refreshBuildUI(); makeGhost(); }
+    if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); doBuildAt(cursor.i, cursor.j); }
+    const n = parseInt(e.key, 10); if (n >= 1 && n <= 9) selectItem(ORDER[n - 1]);
+  } else if (e.code === 'KeyF' || e.code === 'Space') { e.preventDefault(); shakeTree(); }
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+const joy = { x:0, y:0, id:null };
+if (isTouch) { $('joy').style.display = 'block'; ['rotBtn', 'delBtn', 'doneBtn'].forEach(id => $(id).textContent = $(id).textContent.replace(/ \(.\)$/, '')); }
+$('joy').addEventListener('pointerdown', (e) => { joy.id = e.pointerId; $('joy').setPointerCapture(e.pointerId); joyMove(e); });
+$('joy').addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) joyMove(e); });
+const joyEnd = (e) => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; };
+$('joy').addEventListener('pointerup', joyEnd); $('joy').addEventListener('pointercancel', joyEnd);
+function joyMove(e) {
+  const r = $('joy').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, max = r.width / 2 - 20;
+  let dx = e.clientX - cx, dy = e.clientY - cy; const l = Math.hypot(dx, dy); if (l > max) { dx *= max / l; dy *= max / l; }
+  joy.x = dx / max; joy.y = dy / max; $('knob').style.transform = `translate(${dx}px,${dy}px)`; hoverTile = null;
+}
+
+// 캔버스: 마우스 호버/클릭으로 건축, 두 손가락으로 줌
+let zoom = 1;
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), gPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+function pickTile(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); if (!ray.ray.intersectPlane(gPlane, hit)) return null;
+  const s = build && !demolish ? sizeOf(sel) : 1; return s > 1 ? { i:toTile(hit.x - TILE / 2), j:toTile(hit.z - TILE / 2) } : { i:toTile(hit.x), j:toTile(hit.z) }; }
+const ptrs = new Map(); let pinch0 = 0, zoom0 = 1, downInfo = null;
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', (e) => { ptrs.set(e.pointerId, e); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); zoom0 = zoom; downInfo = null; }
+  else downInfo = { x:e.clientX, y:e.clientY, t:performance.now() }; });
+cv.addEventListener('pointermove', (e) => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, e);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch0) zoom = THREE.MathUtils.clamp(zoom0 * pinch0 / d, .55, 1.8); }
+  if (e.pointerType === 'mouse' && build) hoverTile = pickTile(e.clientX, e.clientY);
+});
+const ptrUp = (e) => {
+  ptrs.delete(e.pointerId);
+  if (downInfo && build && Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y) < 12 && performance.now() - downInfo.t < 500) {
+    const t = pickTile(e.clientX, e.clientY); if (t) { cursor.i = t.i; cursor.j = t.j; if (e.pointerType === 'mouse') hoverTile = t; doBuildAt(t.i, t.j); }
+  }
+  downInfo = null; if (ptrs.size < 2) pinch0 = 0;
+};
+cv.addEventListener('pointerup', ptrUp); cv.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); downInfo = null; });
+addEventListener('wheel', (e) => { zoom = THREE.MathUtils.clamp(zoom * (e.deltaY > 0 ? 1.08 : .93), .55, 1.8); }, { passive:true });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+// ───────── 나무 흔들기 ─────────
+function shakeTree() {
+  let best = null, bd = 2.6;
+  const fx = P.x + Math.sin(P.face) * .8, fz = P.z + Math.cos(P.face) * .8;
+  objects.forEach(o => { if (o.t !== 'tree') return; const [x, z] = objCenter(o.t, o.i, o.j); const d = Math.hypot(x - fx, z - fz); if (d < bd) { bd = d; best = o; } });
+  arms.forEach(a => a.rotation.x = -1.3);
+  setTimeout(() => arms.forEach(a => a.rotation.x = 0), 220);
+  if (!best) { toast('근처에 나무가 없어요 🌳'); return; }
+  best.shake = 1; sfx.shake();
+  if (best.fruitReady) { best.fruitReady = false; best.regrowAt = performance.now() + 90000; best.mesh.userData.fruit.visible = false; setTimeout(() => dropFruit(best), 250); }
+}
+
+// ───────── 낮과 밤 (실제 시간) ─────────
+const KEYS = [ // 시각, 하늘색, 해 세기, 반구광 세기
+  [0, '#1b2547', .08, .32], [5, '#1b2547', .08, .32], [6.5, '#ffc49a', .45, .55], [8, '#bfe6ff', .85, .75],
+  [16.5, '#bfe6ff', .85, .75], [18, '#ffae7a', .5, .55], [19.5, '#25315c', .1, .35], [24, '#1b2547', .08, .32]];
+const cA = new THREE.Color(), cB = new THREE.Color();
+let night = 0;
+function applyTime(h) {
+  let k = 0; while (k < KEYS.length - 2 && h >= KEYS[k + 1][0]) k++;
+  const a = KEYS[k], b = KEYS[k + 1], f = THREE.MathUtils.clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
+  cA.set(a[1]); cB.set(b[1]); cA.lerp(cB, f);
+  scene.background.copy(cA); scene.fog.color.copy(cA);
+  sun.intensity = a[2] + (b[2] - a[2]) * f; hemi.intensity = a[3] + (b[3] - a[3]) * f;
+  night = THREE.MathUtils.clamp((0.6 - sun.intensity) / 0.5, 0, 1);
+  sun.color.set(night > .5 ? '#9fb4ff' : '#fff4dd');
+  water.material.color.set(night > .5 ? '#2f5f8a' : '#5fcde8');
+}
+const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+function updateClock(now) {
+  const h = now.getHours(), m = now.getMinutes();
+  $('clockTxt').textContent = `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(m).padStart(2, '0')}`;
+  $('dateTxt').textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 (${DAYS[now.getDay()]})`;
+  applyTime(h + m / 60);
+}
+
+// ───────── 나비 / 반딧불 ─────────
+const bugs = [];
+for (let k = 0; k < 7; k++) {
+  const g = new THREE.Group(); const col = ['#ffd23f', '#ffffff', '#ff9fb1', '#9fd8ff'][k % 4];
+  const wm = new THREE.MeshLambertMaterial({ color:col, side:THREE.DoubleSide });
+  const wl = new THREE.Mesh(new THREE.PlaneGeometry(.35, .3), wm), wr = wl.clone();
+  wl.position.x = -.17; wr.position.x = .17; const pl = new THREE.Group(), pr = new THREE.Group(); pl.add(wl); pr.add(wr); g.add(pl, pr);
+  const fly = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 6), new THREE.MeshBasicMaterial({ color:'#fff6a0' })); const fs = glowSprite(1.2); fly.add(fs); g.add(fly);
+  scene.add(g); bugs.push({ g, pl, pr, fly, cx:(rng() - .5) * 30, cz:(rng() - .5) * 30, s:.3 + rng() * .4, p:rng() * 10 });
+}
+
+// ───────── 메인 루프 ─────────
+const clock = new THREE.Clock();
+const camTarget = new THREE.Vector3(); let clockTick = 0, started = false;
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+
+  // 이동
+  let mx = 0, mz = 0;
+  if (started) {
+    if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1;
+    if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
+    mx += joy.x; mz += joy.y;
+  }
+  const ml = Math.hypot(mx, mz);
+  P.moving = ml > .15;
+  if (P.moving) {
+    const run = keys.ShiftLeft || keys.ShiftRight || ml > .95 && joy.id !== null && Math.hypot(joy.x, joy.y) > .95;
+    const sp = (run ? 9 : 5) * Math.min(ml, 1) * dt;
+    const nx = mx / ml, nz = mz / ml;
+    if (!blockedAt(P.x + nx * sp, P.z)) P.x += nx * sp;
+    if (!blockedAt(P.x, P.z + nz * sp)) P.z += nz * sp;
+    const tf = Math.atan2(nx, nz); let d = tf - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, dt * 14);
+    P.phase += dt * (run ? 16 : 11);
+  } else P.phase *= .85;
+  const gy = groundY(toTile(P.x), toTile(P.z)); P.y += (gy - P.y) * Math.min(1, dt * 12);
+  player.position.set(P.x, P.y, P.z); player.rotation.y = P.face;
+  const sw = Math.sin(P.phase) * (P.moving ? .7 : 0);
+  legs[0].rotation.x = sw; legs[1].rotation.x = -sw;
+  if (arms[0].rotation.x > -1) { arms[0].rotation.x = -sw * .8; arms[1].rotation.x = sw * .8; }
+  body.position.y = P.moving ? Math.abs(Math.sin(P.phase)) * .1 : Math.sin(t * 2) * .02;
+
+  // 카메라
+  camTarget.lerp(new THREE.Vector3(P.x, P.y, P.z), Math.min(1, dt * 6));
+  camera.position.set(camTarget.x, camTarget.y + 15 * zoom, camTarget.z + 13 * zoom);
+  camera.lookAt(camTarget.x, camTarget.y + .8, camTarget.z);
+  sun.position.set(camTarget.x + 12, 30, camTarget.z + 8); sun.target.position.copy(camTarget);
+
+  // 물결
+  for (let k = 0; k < wPos.count; k++) { const x = wPos.getX(k), y = wPos.getY(k); wPos.setZ(k, Math.sin(x * .35 + t * 1.3) * .08 + Math.cos(y * .4 + t) * .08); }
+  wPos.needsUpdate = true;
+
+  // 오브젝트 애니메이션
+  const now = performance.now();
+  objects.forEach(o => {
+    const u = o.mesh.userData;
+    if (o.pop !== undefined) { // 뿅! 하고 튀어나오는 설치 연출
+      o.pop = Math.min(1, o.pop + dt * 4);
+      o.mesh.scale.setScalar(Math.max(.01, o.pop < .6 ? o.pop / .6 * 1.15 : 1.15 - (o.pop - .6) / .4 * .15));
+      if (o.pop >= 1) { o.mesh.scale.setScalar(1); delete o.pop; }
+    }
+    if (u.top) {
+      if (o.shake > 0) { o.shake = Math.max(0, o.shake - dt * 2); u.top.rotation.z = Math.sin(t * 40) * .1 * o.shake; }
+      if (!o.fruitReady && now > o.regrowAt) { o.fruitReady = true; u.fruit.visible = true; }
+    }
+    if (u.flame) { u.flame.scale.set(1 + Math.sin(t * 13) * .1, 1 + Math.sin(t * 17 + 1) * .2, 1 + Math.cos(t * 11) * .1); }
+    if (u.lampMat) { u.lampMat.emissiveIntensity = .2 + night * 1.2; u.glowS.material.opacity = night; }
+  });
+
+  // 열매 떨어지기 / 줍기
+  drops = drops.filter(d => {
+    if (d.delay > 0) { d.delay -= dt; return true; }
+    if (d.y > d.ground || d.vy > 0) { d.vy -= 20 * dt; d.y += d.vy * dt; if (d.y <= d.ground) { d.y = d.ground; d.vy = d.vy < -3 ? -d.vy * .35 : 0; } }
+    d.m.position.y = d.y;
+    if (now - d.born > 600 && Math.hypot(d.x - P.x, d.z - P.z) < 1) { scene.remove(d.m); bells += 100; updateBells(); sfx.pick(); toast('🍑 복숭아를 주웠다! +100벨'); queueSave(); return false; }
+    return true;
+  });
+
+  // 건축 커서
+  if (build) {
+    const ft = hoverTile || frontTile(); cursor.i = ft.i; cursor.j = ft.j;
+    const s = demolish ? 1 : sizeOf(sel);
+    const [cx, cz] = demolish ? [tileX(cursor.i), tileX(cursor.j)] : objCenter(sel, cursor.i, cursor.j);
+    const y = groundY(cursor.i, cursor.j);
+    marker.scale.setScalar(s); marker.position.set(cx, y + .05, cz);
+    if (demolish) { const o = occ.get(key(cursor.i, cursor.j)); marker.material.color.set(o ? '#ff6b6b' : '#ffffff');
+      if (o) { const [ox, oz] = objCenter(o.t, o.i, o.j); marker.scale.setScalar(sizeOf(o.t)); marker.position.set(ox, groundY(o.i, o.j) + .05, oz); } }
+    else {
+      const ok = canPlace(sel, cursor.i, cursor.j);
+      marker.material.color.set(ok ? '#7dff9a' : '#ff6b6b'); ghostMat.color.set(ok ? '#6fe08a' : '#ff6b6b');
+      if (ghost) { ghost.position.set(cx, y + Math.sin(t * 4) * .05, cz); ghost.rotation.y = rot * Math.PI / 2; }
+    }
+  }
+
+  // 나비 & 반딧불
+  bugs.forEach(b => {
+    const a = t * b.s + b.p; b.g.position.set(b.cx + Math.sin(a) * 5, 1.2 + Math.sin(a * 3) * .4 + night * .3, b.cz + Math.cos(a * .7) * 5);
+    b.g.rotation.y = -a; const f = Math.sin(t * 18 + b.p) * .9; b.pl.rotation.y = f; b.pr.rotation.y = -f;
+    b.pl.visible = b.pr.visible = night < .5; b.fly.visible = night >= .5;
+  });
+
+  if ((clockTick -= dt) <= 0) { clockTick = 5; updateClock(new Date()); }
+  renderer.render(scene, camera);
+}
+
+// ───────── 시작 ─────────
+load(); updateBells(); updateClock(new Date());
+P.face = Math.PI; camTarget.set(P.x, 0, P.z);
+loop();
+$('startBtn').onclick = () => {
+  try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+  $('title').style.display = 'none'; started = true; sfx.place();
+  setTimeout(() => toast(isTouch ? '조이스틱으로 이동, 🔨로 건축해요!' : 'WASD로 걷고, B로 건축해요!'), 400);
+};
+addEventListener('beforeunload', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+})();
+</script>
+</body>
+</html>
