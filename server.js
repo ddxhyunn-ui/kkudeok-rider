@@ -3,15 +3,17 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
+const bedwars = require('./bedwars.js'); // 꾸덕꾸덕 배드워즈 (/bedwars)
 
 const PORT = process.env.PORT || 10000;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.webp': 'image/webp' };
-const HIDDEN = new Set(['server.js', 'package.json', 'yarn.lock', 'package-lock.json']);
+const HIDDEN = new Set(['server.js', 'bedwars.js', 'package.json', 'yarn.lock', 'package-lock.json']);
 
 const server = http.createServer((req, res) => {
   let u = '/';
   try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (_) {}
   if (u === '/') u = '/index.html';
+  if (u === '/bedwars' || u === '/bedwars/') u = '/bedwars/index.html';
   const fp = path.join(__dirname, path.normalize(u));
   const rel = path.relative(__dirname, fp);
   if (rel.startsWith('..') || path.isAbsolute(rel) || HIDDEN.has(path.basename(fp)) || rel.split(path.sep).some((p) => p.startsWith('.') || p === 'node_modules')) { res.writeHead(404); return res.end('Not found'); }
@@ -22,7 +24,11 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ noServer: true });
+server.on('upgrade', (req, socket, head) => {
+  if (bedwars.upgrade(req, socket, head)) return;
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+});
 const rooms = new Map(); // code -> room
 let nextId = 1;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
